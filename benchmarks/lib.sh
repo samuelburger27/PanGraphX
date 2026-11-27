@@ -4,8 +4,7 @@
 #
 # Provides: repository paths, dataset resolution, tool discovery, building (or
 # reusing) the PanGraphX binary, per-run result directories with environment
-# metadata, size-scaled hyperfine sampling, and a cross-platform peak-RSS
-# measurement with an optional memory/time watchdog.
+# metadata, and size-scaled hyperfine sampling.
 #
 # Kept compatible with bash 3.2 (the macOS system bash): no associative arrays,
 # no mapfile, and no empty-array expansion under `set -u`.
@@ -41,10 +40,6 @@ log()  { echo ">>> $*"; }
 warn() { echo "WARNING: $*" >&2; }
 die()  { echo "ERROR: $*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
-
-# Print a high-resolution UNIX timestamp (seconds, 3 decimals). `date +%N` is
-# not available on macOS, so perl is used instead.
-now() { perl -MTime::HiRes=time -e 'printf "%.3f\n", time'; }
 
 # file_size <path> -> size in bytes (GNU and BSD stat differ).
 file_size() { stat -c %s "$1" 2>/dev/null || stat -f %z "$1"; }
@@ -236,94 +231,3 @@ sampling_for_size() {
     HF_WARMUP="${WARMUP:-$HF_WARMUP}"
     HF_RUNS="${RUNS:-$HF_RUNS}"
 }
-
-# --- Peak memory ------------------------------------------------------------
-
-# Pick a `time` that reports peak RSS: GNU time (`-v`, KiB) or BSD time (`-l`,
-# bytes, the macOS /usr/bin/time).
-detect_time() {
-    TIME_BIN=""; TIME_KIND=""
-    local t
-    for t in /usr/bin/time gtime; do
-        if "$t" -v true >/dev/null 2>&1; then TIME_BIN="$t"; TIME_KIND=gnu; return; fi
-    done
-    if /usr/bin/time -l true >/dev/null 2>&1; then TIME_BIN=/usr/bin/time; TIME_KIND=bsd; return; fi
-    die "no 'time' reporting peak RSS found (Linux: apt install time; macOS: built-in /usr/bin/time -l)."
-}
-
-# rss_tree_kib <pid> -> summed RSS (KiB) of pid's descendants.
-rss_tree_kib() {
-    local total=0 child rss
-    for child in $(pgrep -P "$1" 2>/dev/null); do
-        rss="$(ps -o rss= -p "$child" 2>/dev/null | tr -d ' ')"
-        total=$(( total + ${rss:-0} + $(rss_tree_kib "$child") ))
-    done
-    echo "$total"
-}
-
-# measure <cmd> — runs <cmd> via `sh -c` and sets:
-#   M_RSS_MIB  peak RSS in MiB (one decimal), or "NA"
-#   M_WALL_S   wall-clock seconds (three decimals)
-#   M_STATUS   ok | fail | oom-guard | timeout
-#
-# Optional guards (unset = unlimited):
-#   GUARD_MEM_MIB  kill the command once its RSS exceeds this many MiB
-#   GUARD_TIME_S   kill the command after this many seconds
-# The watchdog polls every 0.2 s, so a very fast allocation burst can overshoot
-# the memory limit briefly; keep the limit well below physical RAM.
-measure() {
-    local cmd="$1" err start end pid wd="" status=ok
-    [[ -n "${TIME_BIN:-}" ]] || detect_time
-    err="$(mktemp)"
-    rm -f "$err.guard"
-
-    start="$(now)"
-    if [[ "$TIME_KIND" == gnu ]]; then
-        "$TIME_BIN" -v sh -c "exec $cmd" >/dev/null 2>"$err" &
-    else
-        "$TIME_BIN" -l sh -c "exec $cmd" >/dev/null 2>"$err" &
-    fi
-    pid=$!
-
-    if [[ -n "${GUARD_MEM_MIB:-}" || -n "${GUARD_TIME_S:-}" ]]; then
-        (
-            local limit_kib=$(( ${GUARD_MEM_MIB:-0} * 1024 )) t0 rss
-            t0="$(now)"
-            while kill -0 "$pid" 2>/dev/null; do
-                rss="$(rss_tree_kib "$pid")"
-                if (( limit_kib > 0 && rss > limit_kib )); then
-                    echo oom-guard >"$err.guard"; pkill -KILL -P "$pid" || true; exit 0
-                fi
-                if [[ -n "${GUARD_TIME_S:-}" ]] &&
-                    awk -v a="$(now)" -v b="$t0" -v l="$GUARD_TIME_S" 'BEGIN { exit !(a - b > l) }'; then
-                    echo timeout >"$err.guard"; pkill -KILL -P "$pid" || true; exit 0
-                fi
-                sleep 0.2
-            done
-        ) &
-        wd=$!
-    fi
-
-    if ! wait "$pid"; then status=fail; fi
-    end="$(now)"
-    if [[ -n "$wd" ]]; then kill "$wd" 2>/dev/null || true; wait "$wd" 2>/dev/null || true; fi
-    if [[ -s "$err.guard" ]]; then status="$(cat "$err.guard")"; fi
-
-    local kb=""
-    if [[ "$TIME_KIND" == gnu ]]; then
-        kb="$(grep -i 'Maximum resident set size' "$err" | grep -oE '[0-9]+' | tail -1 || true)"
-    else
-        kb="$(awk '/maximum resident set size/ { printf "%d", $1 / 1024 }' "$err")"
-    fi
-    M_RSS_MIB="NA"
-    if [[ -n "$kb" ]]; then M_RSS_MIB="$(awk -v k="$kb" 'BEGIN { printf "%.1f", k / 1024 }')"; fi
-    M_WALL_S="$(awk -v a="$end" -v b="$start" 'BEGIN { printf "%.3f", a - b }')"
-    M_STATUS="$status"
-
-    if [[ "$status" == fail ]]; then
-        # Show the command's own error output (time's report is at the end).
-        grep -v -iE '^\s*[0-9]+\s+[a-z]|^\s+[A-Z].*:|^Command (exited|terminated)' "$err" | tail -20 >&2 || true
-    fi
-    rm -f "$err" "$err.guard"
-}
-

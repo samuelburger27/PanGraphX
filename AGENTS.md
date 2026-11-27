@@ -137,6 +137,6 @@ Other directories: `docs/odgi_format.md` (ODGI binary layout), `utils/` (fixture
 ## Benchmarks
 
 - Criterion suites in `pangraphx-core/benches/`: `formats`, `de_bruijn`, `parallel`, `dbg_memory`.
-- `benchmarks/compare_tools.sh` (time + peak RSS vs vg/odgi via hyperfine), `benchmarks/dbg.sh` (memory-guarded DBG sweep), `benchmarks/setup_ubuntu.sh` (fresh machine setup); helpers in `lib.sh`/`ops.sh`. Details in `benchmarks/README.md`.
+- `benchmarks/compare_tools.sh` (time + peak RSS vs vg/odgi via hyperfine), `benchmarks/dbg.sh` (`pgx dbg` time + peak RSS over mode × k × threads via hyperfine; test fixtures by default), `benchmarks/setup_ubuntu.sh` (fresh machine setup); helpers in `lib.sh`/`ops.sh`. Details in `benchmarks/README.md`.
 - Large graphs go to gitignored `benchmarks/data/` via `utils/download_gfa.sh`.
 - Use the `dist` build for timing. **Never run DBG benchmarks in parallel** — memory grows with the number of distinct k-mers.

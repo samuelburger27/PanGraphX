@@ -66,13 +66,12 @@ check_system() {
 install_packages() {
     log "Installing system packages..."
     # build-essential/cmake/python3-*/libjemalloc-dev/zlib1g-dev: odgi;
-    # protobuf-compiler: prost-build (VG format); time: peak RSS in dbg.sh;
-    # zstd/unzip: utils/download_gfa.sh; perl: timestamps in lib.sh.
+    # protobuf-compiler: prost-build (VG format); zstd/unzip: utils/download_gfa.sh.
     $SUDO apt-get update
     DEBIAN_FRONTEND=noninteractive $SUDO apt-get install -y --no-install-recommends \
         build-essential cmake git curl ca-certificates pkg-config \
         python3 python3-dev python3-setuptools libjemalloc-dev zlib1g-dev protobuf-compiler \
-        time perl zstd unzip gzip
+        zstd unzip gzip
 }
 
 install_rust() {
