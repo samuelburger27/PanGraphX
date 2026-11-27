@@ -7,7 +7,7 @@
 | `parallel` | criterion | Rayon thread scaling (1 → all cores) of DBG, GFA parse, GFA serialize |
 | `dbg_memory` | custom bench | Peak **heap** of DBG construction over mode × *k* × threads (deterministic) |
 | `compare_tools.sh` | shell + hyperfine | Wall-clock time and peak RSS of PanGraphX vs. `vg` / `odgi` conversions |
-| `dbg.sh` | shell + `time` | End-to-end `pgx dbg` time + peak RSS over mode × *k* × threads, memory-guarded |
+| `dbg.sh` | shell + hyperfine | End-to-end `pgx dbg` time + peak RSS over mode × *k* × threads |
 
 The Criterion benches measure in-process CPU cost with disk I/O excluded. The
 shell scripts measure whole CLI runs the way a user experiences them.
@@ -138,3 +138,48 @@ Prerequisites:
 - `odgi` (bioconda or built from source)
 
 On Ubuntu, `setup_ubuntu.sh` installs all of these.
+
+## 3. DBG construction: `dbg.sh`
+
+Times whole `pgx dbg` runs (input parsing, construction and GFA output) with
+hyperfine, and records peak RSS the same way `compare_tools.sh` does.
+
+```bash
+benchmarks/dbg.sh                                   # test fixtures only
+benchmarks/dbg.sh ecoli50                           # a large graph, by name or path
+K_VALUES="31" THREADS="1 max" MODES="standard colored" RUNS=5 benchmarks/dbg.sh merged
+```
+
+Without arguments it runs on the real-genome fixtures in
+`pangraphx-core/tests/test_files/gfa/` (`phix`, `escherichia_phage_lambda`,
+`mycoplasma_genitalium`, `merged`). Large graphs have to be named explicitly.
+
+For each dataset and mode there is one hyperfine call. It sweeps *k* and the
+thread count (`pgx --threads`) with parameter lists. If a mode fails, the
+failure is recorded in `failures.txt` and the other modes still run. Sampling
+follows `sampling_for_size`, the same as in `compare_tools.sh`.
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `K_VALUES` | `21 31 63` | *k*-mer sizes (1–63) |
+| `MODES` | all | `standard`, `colored` (`-c`), `full_topology` (`-t`), `compact` (`-u`), `colored_compact` (`-c -u`) |
+| `THREADS` | `1 2 4 max` | thread counts; `max` = all cores |
+| `WARMUP`, `RUNS` | by input size | fixed hyperfine sampling |
+| `DBG_MEM_BUDGET_MIB` | 60% of RAM | skip a dataset whose estimated peak is larger |
+| `DBG_BYTES_PER_NODE_BP` | `80` | cost model of that estimate |
+| `DBG_FULL_TOPOLOGY_MAX_BP` | `5000000` | skip `full_topology` above this many path bases (`DBG_ALLOW_FULL_TOPOLOGY=1` lifts the cap) |
+
+`PANGRAPHX_BIN`, `SKIP_BUILD`, `WORK` and `RESULTS_DIR` work as in
+`compare_tools.sh`.
+
+The memory estimate is `64 MiB + 3 × file size + DBG_BYTES_PER_NODE_BP × node
+bases`. It is mode-independent, because output is streamed and compaction
+fits under the construction peak. The script does not watch a running process,
+so the estimate is the only guard. Run one DBG benchmark at a time.
+
+The run directory `results/dbg/<run>/` contains:
+- `dbg_<mode>_<dataset>.{md,csv,json}`: the raw hyperfine exports
+- `dbg.csv`: one row per dataset × mode × *k* × threads, with median, mean and
+  standard deviation of wall time (s) and median and mean peak RSS (MiB)
+- `summary.md`: one table per dataset, with times in ms
+- `env.txt`
