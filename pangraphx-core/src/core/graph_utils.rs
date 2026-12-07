@@ -1,6 +1,5 @@
 use super::core_types::{Orientation, Path};
 use super::graph::CoreGraph;
-use bio::alphabets::dna::revcomp as reverse_complement;
 use std::borrow::Cow;
 
 impl CoreGraph {
@@ -15,27 +14,43 @@ impl CoreGraph {
             let node = &self.nodes()[step.node_id()];
             match step.orientation() {
                 Orientation::Forward => Cow::Borrowed(node.sequence.as_slice()),
-                Orientation::Reverse => Cow::Owned(reverse_complement(&node.sequence)),
+                Orientation::Reverse => {
+                    Cow::Owned(oriented_bases(&node.sequence, Orientation::Reverse, 0).collect())
+                }
             }
         })
     }
 }
 
-/// Complements a single nucleotide, preserving case. Any other byte is
-/// returned unchanged.
+/// Complement of every byte: IUPAC nucleotide codes (`ACGT`, `N` and the
+/// ambiguity codes `RYSWKMBDHV`) are complemented preserving case, any other
+/// byte maps to itself.
+const COMPLEMENT: [u8; 256] = {
+    let mut table = [0u8; 256];
+    let mut b: u8 = 0;
+    loop {
+        table[b as usize] = b;
+        if b == u8::MAX {
+            break;
+        }
+        b += 1;
+    }
+    let from = b"ACGTRYSWKMBDHVN";
+    let to = b"TGCAYRSWMKVHDBN";
+    let mut j = 0;
+    while j < from.len() {
+        table[from[j] as usize] = to[j];
+        table[from[j].to_ascii_lowercase() as usize] = to[j].to_ascii_lowercase();
+        j += 1;
+    }
+    table
+};
+
+/// Complements a single nucleotide (IUPAC codes included), preserving case.
+/// Any other byte is returned unchanged.
 #[must_use]
 pub(crate) const fn complement_base(b: u8) -> u8 {
-    match b {
-        b'A' => b'T',
-        b'T' => b'A',
-        b'C' => b'G',
-        b'G' => b'C',
-        b'a' => b't',
-        b't' => b'a',
-        b'c' => b'g',
-        b'g' => b'c',
-        _ => b,
-    }
+    COMPLEMENT[b as usize]
 }
 
 /// Iterator over the bases of a node sequence read in a given orientation:
@@ -91,5 +106,11 @@ mod tests {
         let rev_skip: Vec<u8> = oriented_bases(seq, Orientation::Reverse, 2).collect();
         assert_eq!(rev_skip, b"GTT");
         assert_eq!(oriented_bases(seq, Orientation::Forward, 9).next(), None);
+    }
+
+    #[test]
+    fn test_complement_base_iupac() {
+        let rc: Vec<u8> = oriented_bases(b"GaTtaCAnRyKmBdHvSw-", Orientation::Reverse, 0).collect();
+        assert_eq!(rc, b"-wSbDhVkMrYnTGtaAtC");
     }
 }
