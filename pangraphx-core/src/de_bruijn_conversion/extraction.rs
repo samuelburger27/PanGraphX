@@ -164,6 +164,7 @@ impl CoreGraph {
                 if outside {
                     past_end += 1;
                 }
+                // base is not a nucleotide
                 if !window.push(base) {
                     sink.gap();
                     if outside {
