@@ -157,7 +157,7 @@ v0.9.4, all threads. Full results and reproduction: [`benchmarks/README.md`](../
 - `node_count`, `edge_count`, `path_count`
 - `node_len`: min / max / mean / total / **N50** of node sequence lengths
 - `component_count` and `largest_component` (weakly connected)
-- `isolated_nodes`, plus in- and out-degree summaries and a total-degree histogram
+- `isolated_nodes`, plus start- and end-side degree summaries (independent of how links are stored) and a total-degree histogram
 - `path_len`: path lengths in base pairs (overlap-adjusted) and in steps
 
 ## de Bruijn graphs

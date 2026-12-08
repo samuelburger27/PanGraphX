@@ -1,4 +1,6 @@
-use pangraphx_core::{CoreGraph, CoreGraphDTO, Edge, GraphFormat, Orientation, Path, Step};
+use pangraphx_core::{
+    CoreGraph, CoreGraphDTO, Edge, GraphFormat, GraphParts, Orientation, Path, Step,
+};
 
 fn approx(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-9
@@ -83,16 +85,62 @@ fn test_degree_stats() {
     let stats = build_test_graph().compute_stats();
 
     assert_eq!(stats.edge_count, 3);
-    // in-degrees: [0,1,1,0,1,0]; out-degrees: [1,1,0,1,0,0]
-    assert_eq!(stats.in_degree.min, 0);
-    assert_eq!(stats.in_degree.max, 1);
-    assert!(approx(stats.in_degree.mean, 0.5));
-    assert_eq!(stats.out_degree.min, 0);
-    assert_eq!(stats.out_degree.max, 1);
-    assert!(approx(stats.out_degree.mean, 0.5));
+    // All links are forward: start-side degrees [0,1,1,0,1,0]; end-side degrees [1,1,0,1,0,0]
+    assert_eq!(stats.start_degree.min, 0);
+    assert_eq!(stats.start_degree.max, 1);
+    assert!(approx(stats.start_degree.mean, 0.5));
+    assert_eq!(stats.end_degree.min, 0);
+    assert_eq!(stats.end_degree.max, 1);
+    assert!(approx(stats.end_degree.mean, 0.5));
 
     // total degrees per node: [1,2,1,1,1,0] -> deg 0:1, deg 1:4, deg 2:1
     assert_eq!(stats.total_degree_hist, vec![(0, 1), (1, 4), (2, 1)]);
+}
+
+/// Stores the first link of the test graph in its flipped form (`0+ -> 1+` becomes
+/// `1- -> 0-`). Directed in/out degrees would now see node 1 with two outgoing links.
+fn build_flipped_test_graph() -> CoreGraph {
+    let mut parts = GraphParts::from(CoreGraphDTO::from(build_test_graph()));
+    if let Some(edge) = parts.edges.first_mut() {
+        *edge = Edge {
+            from_node: edge.to_node,
+            from_orient: edge.to_orient.flip(),
+            to_node: edge.from_node,
+            to_orient: edge.from_orient.flip(),
+            overlap: edge.overlap,
+        };
+    }
+    CoreGraph::new(CoreGraphDTO::try_from(parts).unwrap())
+}
+
+#[test]
+fn test_degree_stats_independent_of_link_orientation() {
+    let stats = build_test_graph().compute_stats();
+    assert_eq!(build_flipped_test_graph().compute_stats(), stats);
+}
+
+#[test]
+fn test_degree_stats_hairpin() {
+    let mut graph = build_test_graph();
+    // 5+ -> 5- leaves and re-enters node 5 through its end side.
+    graph
+        .add_edge(Edge {
+            from_node: 5,
+            from_orient: Orientation::Forward,
+            to_node: 5,
+            to_orient: Orientation::Reverse,
+            overlap: 0,
+        })
+        .unwrap();
+    let stats = graph.compute_stats();
+
+    assert_eq!(stats.end_degree.max, 2);
+    assert_eq!(stats.start_degree.max, 1);
+    assert!(approx(stats.end_degree.mean, 5.0 / 6.0));
+    assert!(approx(stats.start_degree.mean, 0.5));
+    assert_eq!(stats.isolated_nodes, 0);
+    // total degrees per node: [1,2,1,1,1,2] -> deg 1:4, deg 2:2
+    assert_eq!(stats.total_degree_hist, vec![(1, 4), (2, 2)]);
 }
 
 #[test]
@@ -144,8 +192,9 @@ fn test_stats_from_tiny_gfa_fixture() {
     assert_eq!(stats.component_count, 1);
     assert_eq!(stats.largest_component, 2);
     assert_eq!(stats.isolated_nodes, 0);
-    assert!(approx(stats.in_degree.mean, 0.5));
-    assert!(approx(stats.out_degree.mean, 0.5));
+    // 1+ -> 2- attaches to the end side of both nodes.
+    assert!(approx(stats.start_degree.mean, 0.0));
+    assert!(approx(stats.end_degree.mean, 1.0));
 
     assert_eq!(stats.path_count, 1);
     // 10 bp of node sequence minus the 5 bp overlap.

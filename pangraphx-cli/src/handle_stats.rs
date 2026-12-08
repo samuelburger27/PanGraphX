@@ -44,17 +44,17 @@ fn print_graph_stats(stats: &GraphStats) {
     );
     print_stat("Isolated nodes:", &group(stats.isolated_nodes));
     print_stat(
-        "In-degree:",
+        "Start-side degree:",
         &format!(
             "min {} / avg {:.2} / max {}",
-            stats.in_degree.min, stats.in_degree.mean, stats.in_degree.max
+            stats.start_degree.min, stats.start_degree.mean, stats.start_degree.max
         ),
     );
     print_stat(
-        "Out-degree:",
+        "End-side degree:",
         &format!(
             "min {} / avg {:.2} / max {}",
-            stats.out_degree.min, stats.out_degree.mean, stats.out_degree.max
+            stats.end_degree.min, stats.end_degree.mean, stats.end_degree.max
         ),
     );
     print_stat(

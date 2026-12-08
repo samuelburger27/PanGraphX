@@ -2,8 +2,13 @@
 //!
 //! Provides [`CoreGraph::compute_stats`], which returns a [`GraphStats`] summary
 //! describing the sequence-length distribution (including N50), connected-component
-//! structure, in/out degree distribution, and path-length distribution of a graph.
+//! structure, per-side degree distribution, and path-length distribution of a graph.
+//!
+//! Degrees are counted per node side rather than as directed in/out degrees, because a
+//! bidirected link can be stored either way round (`a+ → b+` is the same link as
+//! `b- → a-`) and the statistics must not depend on which form an encoding chose.
 
+use super::core_types::Orientation;
 use super::graph::CoreGraph;
 use std::collections::BTreeMap;
 
@@ -24,11 +29,13 @@ pub struct GraphStats {
     pub largest_component: usize,
     /// Number of nodes with total degree zero.
     pub isolated_nodes: usize,
-    /// In-degree summary across all nodes.
-    pub in_degree: DegreeStats,
-    /// Out-degree summary across all nodes.
-    pub out_degree: DegreeStats,
-    /// Histogram of total degree (in + out): `(degree, number of nodes)`, sorted by degree.
+    /// Summary of the number of link ends at each node's start side (the left/5' end of
+    /// its stored sequence). A link from a side to the same side counts twice.
+    pub start_degree: DegreeStats,
+    /// Summary of the number of link ends at each node's end side (the right/3' end of
+    /// its stored sequence). A link from a side to the same side counts twice.
+    pub end_degree: DegreeStats,
+    /// Histogram of total degree (start + end): `(degree, number of nodes)`, sorted by degree.
     pub total_degree_hist: Vec<(usize, usize)>,
     /// Path-length distribution (in base pairs and steps).
     pub path_len: PathStats,
@@ -104,8 +111,8 @@ impl CoreGraph {
             component_count,
             largest_component,
             isolated_nodes: degree.isolated,
-            in_degree: degree.in_stats,
-            out_degree: degree.out_stats,
+            start_degree: degree.start_stats,
+            end_degree: degree.end_stats,
             total_degree_hist: degree.hist,
             path_len,
         }
@@ -185,25 +192,35 @@ fn component_stats(graph: &CoreGraph) -> (usize, usize) {
 
 /// Bundle of degree-related statistics computed in a single pass.
 struct DegreeBundle {
-    in_stats: DegreeStats,
-    out_stats: DegreeStats,
+    start_stats: DegreeStats,
+    end_stats: DegreeStats,
     hist: Vec<(usize, usize)>,
     isolated: usize,
 }
 
+/// Counts link ends per node side. A link leaves `from_node` through its end side when
+/// `from_orient` is forward (its start side otherwise) and enters `to_node` through its
+/// start side when `to_orient` is forward (its end side otherwise), so both stored forms
+/// of a link touch the same two sides.
 fn degree_stats(graph: &CoreGraph) -> DegreeBundle {
     let n = graph.nodes().len();
-    let mut in_deg = vec![0usize; n];
-    let mut out_deg = vec![0usize; n];
+    let mut start_deg = vec![0usize; n];
+    let mut end_deg = vec![0usize; n];
     for edge in graph.edges() {
-        out_deg[edge.from_node] += 1;
-        in_deg[edge.to_node] += 1;
+        match edge.from_orient {
+            Orientation::Forward => end_deg[edge.from_node] += 1,
+            Orientation::Reverse => start_deg[edge.from_node] += 1,
+        }
+        match edge.to_orient {
+            Orientation::Forward => start_deg[edge.to_node] += 1,
+            Orientation::Reverse => end_deg[edge.to_node] += 1,
+        }
     }
 
     let mut hist: BTreeMap<usize, usize> = BTreeMap::new();
     let mut isolated = 0usize;
-    for (&i_deg, &o_deg) in in_deg.iter().zip(&out_deg) {
-        let total = i_deg + o_deg;
+    for (&s_deg, &e_deg) in start_deg.iter().zip(&end_deg) {
+        let total = s_deg + e_deg;
         if total == 0 {
             isolated += 1;
         }
@@ -211,8 +228,8 @@ fn degree_stats(graph: &CoreGraph) -> DegreeBundle {
     }
 
     DegreeBundle {
-        in_stats: degree_summary(&in_deg),
-        out_stats: degree_summary(&out_deg),
+        start_stats: degree_summary(&start_deg),
+        end_stats: degree_summary(&end_deg),
         hist: hist.into_iter().collect(),
         isolated,
     }
