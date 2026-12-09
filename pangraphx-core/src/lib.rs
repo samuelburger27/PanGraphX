@@ -96,6 +96,7 @@ use std::io::{Read, Seek};
 
 /// Supported graph formats
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum GraphFormat {
     /// GBZ compressed graph format.
     GBZ,
