@@ -4,17 +4,18 @@ The library behind [PanGraphX](https://github.com/samuelburger27/PanGraphX): a f
 parallel Rust crate for reading, writing and transforming pangenome graphs.
 
 - Parse and serialize **every** supported format through one API — GFA 1.0/1.1, VG (protobuf), GBZ, ODGI (`.og`) and FASTG
-- Two graph types: the transfer object `CoreGraphDTO` (what parsers return and serializers take) and the mutable, index-accelerated `CoreGraph`
+- Two graph types: the validated transfer object `CoreGraphDTO` (what parsers return and serializers take) and the mutable, indexed `CoreGraph`
 - Graph statistics (N50, connected components, degree and path-length distributions)
 - de Bruijn graphs (`DeBruijn`, colored `ColoredDBG`) for k = 1–63, optionally compacted into unitigs
 
 Building requires `protoc` (the VG protobuf schema is compiled at build time).
+Everything public is exported from the crate root.
 
 ## Usage
 
 ```toml
 [dependencies]
-pangraphx-core = "0.1"
+pangraphx-core = "0.2"
 ```
 
 ```rust,no_run
@@ -26,11 +27,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     graph.save_to_file("graph.gbz", GraphFormat::GBZ)?;
 
     // Statistics
-    let stats = CoreGraph::new(graph.clone()).compute_stats();
+    let graph = CoreGraph::new(graph);
+    let stats = graph.compute_stats();
     println!("{} nodes, N50 {} bp", stats.node_count, stats.node_len.n50);
 
     // de Bruijn graph with k = 31, compacted into unitigs
-    let dbg = DeBruijn::from_directed_graph(graph, 31)?;
+    let dbg = DeBruijn::from_directed_graph(CoreGraphDTO::from(graph), 31)?;
     dbg.into_compacted_dto()?.save_to_file("unitigs.gfa", GraphFormat::GFA)?;
     Ok(())
 }
@@ -48,7 +50,7 @@ codec for either direction (`get_parser` / `get_serializer`).
 | VG (protobuf) | `.vg` | ✓ | ✓ | Per-step path overlaps are dropped |
 | GBZ | `.gbz` | ✓ | ✓ | Keeps only what its paths imply (no overlaps, off-path or repeated edges); nodes are not chopped to 1024 bp |
 | ODGI | `.og` | ✓ | ✓ | Native reader/writer (no `odgi` dependency); overlaps are dropped |
-| FASTG | `.fastg` | ✓ | ✓ | SPAdes dialect; paths and overlaps are dropped |
+| FASTG | `.fastg` | ✓ | ✓ | `SPAdes` dialect; paths and overlaps are dropped |
 
 VG and ODGI preserve node ids only when every node name is a distinct, positive,
 canonically written integer; otherwise nodes are renumbered `1..=n`.
@@ -57,20 +59,54 @@ canonically written integer; otherwise nodes are renumbered `1..=n`.
 
 ### `CoreGraphDTO`
 
-The plain-data transfer object. Parsers produce it and serializers consume it,
-so its fields (`nodes`, `edges`, `paths`, `node_name_map`) are public for direct
-indexing. It also provides convenience helpers:
+The transfer object: parsers produce it and serializers consume it. It is
+always valid — every edge and path step refers to an existing node, every node
+name belongs to a node, and path names are unique — so code holding one may
+index its nodes directly.
 
-- `load_from_file` / `save_to_file` for paths, and `load` / `save` for streams
-- `get_name_from_id` / `get_node_name` to resolve original node names
-- `dangling_reference()` to validate that edges and path steps refer to existing nodes
+- Read it through `nodes()`, `edges()`, `paths()` and `node_name_map()`. A
+  node's id ([`NodeId`]) is its index in `nodes()`.
+- `node_label(id)` gives a node's original name, or its id if it has none,
+  without allocating.
+- Build one from [`GraphParts`] with `CoreGraphDTO::try_from`, which returns
+  [`PanGraphXError::InvalidGraph`] for a dangling reference or a duplicate path
+  name. To edit one, take it apart with `GraphParts::from` and validate again.
+- `load_from_file` / `save_to_file` for paths, `load` / `save` for streams.
+
+```rust
+use pangraphx_core::{CoreGraphDTO, Edge, GraphParts, Nodes, Orientation, Path, Step};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let graph = CoreGraphDTO::try_from(GraphParts {
+        nodes: Nodes::from_seq(vec![b"ACGT".to_vec(), b"TTA".to_vec()]),
+        edges: vec![Edge {
+            from_node: 0, from_orient: Orientation::Forward,
+            to_node: 1,   to_orient: Orientation::Forward,
+            overlap: 0,
+        }],
+        paths: vec![Path {
+            name: b"path1".to_vec(),
+            steps: vec![
+                Step::new(0, Orientation::Forward)?,
+                Step::new(1, Orientation::Forward)?,
+            ],
+            overlaps: vec![],
+        }],
+        node_name_map: None,
+    })?;
+
+    assert_eq!(graph.nodes().len(), 2);
+    assert_eq!(graph.node_label(1), "1");
+    Ok(())
+}
+```
 
 ### `CoreGraph`
 
-The mutable form, built with `CoreGraph::new(dto)` and convertible back with
-`CoreGraphDTO::from(graph)`. On top of the DTO's data it maintains an
-`adjacency_list` (node id → edge indices) and a `path_map` (name → path) for
-fast lookup and editing.
+The mutable form, built with `CoreGraph::new(dto)` and converted back with
+`CoreGraphDTO::from(graph)`, which keeps the path order. Every edit method
+keeps the graph valid. On top of the data it keeps a path-name index and a
+per-node index of incident edges, built on the first lookup that needs it.
 
 ```rust
 use pangraphx_core::{CoreGraph, CoreGraphDTO, Edge, Orientation, Path, Step};
@@ -78,7 +114,7 @@ use pangraphx_core::{CoreGraph, CoreGraphDTO, Edge, Orientation, Path, Step};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut graph = CoreGraph::new(CoreGraphDTO::default());
     let a = graph.add_node(b"ACGT".to_vec(), None);
-    let b = graph.add_node(b"TGCA".to_vec(), None);
+    let b = graph.add_node(b"TGCA".to_vec(), Some(b"second".to_vec()));
 
     graph.add_edge(Edge {
         from_node: a, from_orient: Orientation::Forward,
@@ -92,22 +128,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         overlaps: vec![],
     })?;
 
-    assert!(graph.has_edge(a, b));
-    for edge in graph.get_outgoing_edges(a)? {
-        // ...
-    }
+    // `a+ -> b+` is the same link as `b- -> a-`.
+    assert!(graph.has_edge(b, Orientation::Reverse, a, Orientation::Reverse));
+    assert_eq!(graph.get_outgoing_edges(a)?.len(), 1);
+    assert_eq!(graph.get_path(b"path1")?.steps.len(), 1);
+
+    let graph = CoreGraphDTO::from(graph);
+    assert_eq!(graph.node_label(b), "second");
     Ok(())
 }
 ```
 
 ## Parsing and serialization
 
-Everything reads from a `Read + Seek` stream and writes to a `Write` stream, so
+Everything reads from a seekable stream and writes to a `Write` stream, so
 large graphs are streamed rather than buffered whole.
 
 ```rust,no_run
 use std::fs::File;
-use pangraphx_core::{CoreGraphDTO, GraphFormat};
+use std::io::{BufReader, BufWriter, Write};
+use pangraphx_core::{CoreGraphDTO, GraphFormat, GraphParser};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // From/to a file by path
@@ -115,31 +155,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     graph.save_to_file("graph.vg", GraphFormat::VG)?;
 
     // From/to arbitrary streams
-    let mut input = File::open("graph.gfa")?;
-    let mut output = File::create("graph.gbz")?;
+    let mut input = BufReader::new(File::open("graph.gfa")?);
     let graph = CoreGraphDTO::load(&mut input, GraphFormat::GFA)?;
+    let mut output = BufWriter::new(File::create("graph.gbz")?);
     graph.save(&mut output, GraphFormat::GBZ)?;
+    output.flush()?;
 
-    // Or pick the codec directly, without the DTO helpers
+    // Or pick the codec directly
     let parser = GraphFormat::GFA.get_parser();
-    let mut input = File::open("graph.gfa")?;
+    let mut input = BufReader::new(File::open("graph.gfa")?);
     let _graph = parser.parse(&mut input)?;
     Ok(())
 }
 ```
 
-Codecs implement the [`GraphParser`] and [`GraphSerializer`] traits, so custom
-formats can plug into the same dispatch machinery. Resolve a format from a
-filename extension string with `GraphFormat::from_extension("gfa")`.
+The codecs ([`GFACodec`], [`VGCodec`], [`GBZCodec`], [`ODGICodec`],
+[`FastgCodec`]) can also be used directly. They implement the [`GraphParser`]
+and [`GraphSerializer`] traits, which your own formats can implement too.
+Resolve a format from a filename extension with
+`GraphFormat::from_extension("gfa")`.
 
 ## Performance
 
-PanGraphX is built for large graphs (e.g. HPRC chr22): streaming I/O, an
+`PanGraphX` is built for large graphs (e.g. HPRC chr22): streaming I/O, an
 in-house two-pass GFA parser, a parallel chunked GFA writer, sharded concurrent
 k-mer sets, and `rayon` parallelism throughout. End-to-end conversions measured
 via the CLI on HPRC v1.1 chr22 (659 MB GFA, 1.28 M nodes):
 
-| Conversion | vs. | PanGraphX | reference | Speedup |
+| Conversion | vs. | `PanGraphX` | reference | Speedup |
 |---|---|---:|---:|---:|
 | GFA → VG | `vg convert` | **1.8 s** / 0.6 GiB | 269.8 s / 17.3 GiB | **150×** (29× less memory) |
 | VG → GFA | `vg convert` | **7.2 s** / 2.0 GiB | 38.2 s / 4.2 GiB | **5.3×** |
@@ -148,7 +191,11 @@ via the CLI on HPRC v1.1 chr22 (659 MB GFA, 1.28 M nodes):
 | GFA → GBZ | `vg gbwt` | **33.4 s** / 1.3 GiB | 36.3 s / 1.8 GiB | **1.1×** |
 
 Wall-clock time (mean of 3 runs) / peak RSS against vg v1.73.0 and odgi
-v0.9.4, all threads. Full results and reproduction: [`benchmarks/README.md`](../benchmarks/README.md).
+v0.9.4, all threads. Full results and reproduction:
+[`benchmarks/README.md`](https://github.com/samuelburger27/PanGraphX/blob/main/benchmarks/README.md).
+
+Work runs on the global `rayon` thread pool; to limit the threads, call the
+library inside `rayon::ThreadPool::install`.
 
 ## Statistics
 
@@ -162,8 +209,8 @@ v0.9.4, all threads. Full results and reproduction: [`benchmarks/README.md`](../
 
 ## de Bruijn graphs
 
-Build a node-centric de Bruijn graph of order `k` (`1..=63`; k-mers are 2-bit
-packed into `u64` for k ≤ 31, `u128` for k ≤ 63):
+Build a node-centric de Bruijn graph of order `k` from 1 to 63 ([`MAX_K`];
+k-mers are 2-bit packed into `u64` for k ≤ 31, `u128` for k ≤ 63):
 
 - [`DeBruijn::from_directed_graph`] — k-mers of the sequences spelled by the graph's paths
 - [`DeBruijn::from_directed_graph_full_topology`] — every walk of the bidirected graph, ignoring the paths
@@ -175,15 +222,21 @@ thread count.
 
 - `write_gfa(writer)` writes the k-mer graph (for `ColoredDBG`, with its
   paths) straight from the tables, without building a `CoreGraphDTO`;
-- `DeBruijn::write_unitigs_fasta(writer)` compacts the graph and writes one
-  FASTA record per unitig;
+- `DeBruijn::into_unitig_sequences()` compacts the graph into
+  [`UnitigSequences`], whose `write_fasta(writer)` writes one FASTA record per
+  unitig;
 - `into_compacted_dto()` merges non-branching chains into unitigs;
-- `TryFrom`/`try_from` converts the k-mer graph to a `CoreGraphDTO`, which
+- `CoreGraphDTO::try_from` converts the k-mer graph to a `CoreGraphDTO`, which
   costs about 8× the memory of the tables.
 
 `ColoredDBG` does not store its paths, which hold one step per path base: it
 keeps the input graph and walks the paths again whenever they are written,
 converted or compacted.
+
+## Errors
+
+Every fallible function returns [`PanResult<T>`](PanResult), whose error is
+[`PanGraphXError`].
 
 ## License
 
