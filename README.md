@@ -104,10 +104,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let graph = CoreGraphDTO::load_from_file("graph.gfa", GraphFormat::GFA)?;
     graph.save_to_file("graph.vg", GraphFormat::VG)?;
 
-    let stats = CoreGraph::new(graph.clone()).compute_stats();
+    let graph = CoreGraph::new(graph);
+    let stats = graph.compute_stats();
     println!("{} nodes, N50 {} bp", stats.node_count, stats.node_len.n50);
 
-    let dbg = DeBruijn::from_directed_graph(graph, 31)?;
+    let dbg = DeBruijn::from_directed_graph(CoreGraphDTO::from(graph), 31)?;
     dbg.into_compacted_dto()?.save_to_file("unitigs.gfa", GraphFormat::GFA)?;
     Ok(())
 }
