@@ -310,6 +310,16 @@ pub fn edge_ends<W: KmerWord>(edge: W, k: usize) -> (Spelled<W>, Spelled<W>) {
     (from, to)
 }
 
+/// The canonical form of `bases` (up to 64 bases, so (k+1)-mers too), for
+/// tests. Non-nucleotides read as `A`.
+#[cfg(test)]
+pub fn canonical_bases(bases: &[u8]) -> Vec<u8> {
+    let code = bases.iter().fold(0u128, |code, &b| {
+        (code << 2) | u128::from(ENCODE[usize::from(b)] & 3)
+    });
+    decode_word(code.min(rev_comp_word(code, bases.len())), bases.len())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -335,7 +345,7 @@ mod tests {
     }
 
     fn canonical_str(s: &[u8]) -> Vec<u8> {
-        Kmer::from_bases(s).canonical().to_bytes()
+        canonical_bases(s)
     }
 
     #[test]
@@ -348,7 +358,7 @@ mod tests {
 
     #[test]
     fn test_rev_comp_word() {
-        let w = Kmer::from_bases(b"TTCG").code;
+        let w = Kmer::from_bases(b"TTCG").unwrap().code();
         assert_eq!(decode_word(rev_comp_word(w, 4), 4), b"CGAA");
     }
 
@@ -405,7 +415,7 @@ mod tests {
     #[test]
     fn test_edge_ends() {
         // ACGT: prefix ACG (canonical ACG, forward), suffix CGT (canonical ACG, reverse).
-        let edge = Kmer::from_bases(b"ACGT").canonical().code;
+        let edge = Kmer::from_bases(b"ACGT").unwrap().canonical().code();
         let (from, to) = edge_ends(u64::try_from(edge).unwrap(), 3);
         assert_eq!(decode_word(from.fwd, 3), b"ACG");
         assert_eq!(from.orientation(), Orientation::Forward);

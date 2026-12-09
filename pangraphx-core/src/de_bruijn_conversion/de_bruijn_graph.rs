@@ -186,7 +186,7 @@ impl DeBruijn {
         with_core!(&self.tables, core => core
             .kmers
             .iter()
-            .map(|w| Kmer { code: w.to_u128(), k })
+            .map(|w| Kmer::from_word(w.to_u128(), k))
             .collect())
     }
 
@@ -283,6 +283,7 @@ pub mod tests {
     use super::*;
     use crate::core::core_types::{Orientation, Path, Step};
     use crate::de_bruijn_conversion::k_mers::MAX_K;
+    use crate::de_bruijn_conversion::word::canonical_bases;
     use std::collections::HashSet;
 
     /// Builds a DTO from node sequences, edges `(from, from_rev, to, to_rev)`
@@ -329,7 +330,7 @@ pub mod tests {
     }
 
     pub fn canon(s: &[u8]) -> String {
-        String::from_utf8(Kmer::from_bases(s).canonical().to_bytes()).unwrap()
+        String::from_utf8(canonical_bases(s)).unwrap()
     }
 
     pub fn kmer_set(dbg: &DeBruijn) -> HashSet<String> {
@@ -482,7 +483,7 @@ pub mod tests {
         assert_eq!(edge.overlap, 3);
         // The edge spells ACGTA (or its twin TACGT) along its orientations.
         let spell = |id: usize, o: Orientation| {
-            let k = Kmer::from_bases(&dto.nodes()[id].sequence);
+            let k = Kmer::from_bases(&dto.nodes()[id].sequence).unwrap();
             if o == Orientation::Forward {
                 k
             } else {
