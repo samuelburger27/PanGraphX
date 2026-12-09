@@ -73,6 +73,7 @@ impl UnitigSequences {
         self.sequences.len()
     }
 
+    /// Whether there are no unitigs.
     #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.sequences.is_empty()

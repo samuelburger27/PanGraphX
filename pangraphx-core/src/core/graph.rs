@@ -28,6 +28,8 @@ pub struct CoreGraph {
 }
 
 impl CoreGraph {
+    /// Builds a mutable graph from `graph`. The edge index is built lazily,
+    /// on the first lookup that needs it.
     #[must_use]
     pub fn new(graph: CoreGraphDTO) -> Self {
         let GraphParts {

@@ -7,8 +7,12 @@ use std::collections::{HashMap, HashSet};
 /// them and `GraphParts::from` gives them back.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct GraphParts {
+    /// The nodes; a node's id is its index.
     pub nodes: Nodes,
+    /// The edges, which must refer to existing nodes.
     pub edges: Vec<Edge>,
+    /// The paths, whose steps must refer to existing nodes and whose names
+    /// must be unique.
     pub paths: Vec<Path>,
     /// Mapping from `NodeId` to original node names (if available).
     pub node_name_map: Option<HashMap<NodeId, NodeName>>,

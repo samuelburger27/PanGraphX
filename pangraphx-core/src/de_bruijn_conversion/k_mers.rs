@@ -106,7 +106,10 @@ impl Display for Kmer {
 /// A K-mer annotated with its orientation relative to the canonical form.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct OrientedKmer {
+    /// The canonical form of the k-mer.
     pub kmer: Kmer,
+    /// `Forward` if the k-mer is spelled as `kmer`, `Reverse` if as its
+    /// reverse complement.
     pub direction: Orientation,
 }
 
@@ -156,6 +159,7 @@ impl OrientedKmer {
         }
     }
 
+    /// The k-mer's bases as spelled, i.e. `kmer` in `direction`.
     #[must_use]
     pub fn to_bytes(&self) -> Vec<u8> {
         if self.direction == Orientation::Forward {
