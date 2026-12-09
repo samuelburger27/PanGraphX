@@ -1,16 +1,24 @@
-use super::core_types::{Orientation, Path};
+use super::core_types::Orientation;
 use super::graph::CoreGraph;
+use crate::error::PanResult;
 use std::borrow::Cow;
 
 impl CoreGraph {
-    /// Return an iterator over the node sequences for the given path.
-    /// The sequences are returned in the correct orientation
-    /// (if orientation is Reverse, the reverse complement is returned).
-    pub fn path_node_sequences<'a>(
-        &'a self,
-        path: &'a Path,
-    ) -> impl Iterator<Item = Cow<'a, [u8]>> + 'a {
-        path.steps.iter().map(move |step| {
+    /// Returns the sequences of the nodes the path `path_name` visits, in
+    /// order, each read in its step's orientation: the stored sequence for
+    /// `Forward`, its reverse complement for `Reverse` (the only case that
+    /// allocates). Overlaps between steps are not trimmed.
+    ///
+    /// # Errors
+    /// Returns [`PanGraphXError::InvalidGraph`](crate::PanGraphXError::InvalidGraph)
+    /// if the graph has no path of that name.
+    pub fn path_node_sequences(
+        &self,
+        path_name: &[u8],
+    ) -> PanResult<impl Iterator<Item = Cow<'_, [u8]>> + '_> {
+        let path = self.get_path(path_name)?;
+        // A path stored in the graph only visits existing nodes.
+        Ok(path.steps.iter().map(move |step| {
             let node = &self.nodes()[step.node_id()];
             match step.orientation() {
                 Orientation::Forward => Cow::Borrowed(node.sequence.as_slice()),
@@ -18,7 +26,7 @@ impl CoreGraph {
                     Cow::Owned(oriented_bases(&node.sequence, Orientation::Reverse, 0).collect())
                 }
             }
-        })
+        }))
     }
 }
 
@@ -102,6 +110,31 @@ mod tests {
         let rev_skip: Vec<u8> = oriented_bases(seq, Orientation::Reverse, 2).collect();
         assert_eq!(rev_skip, b"GTT");
         assert_eq!(oriented_bases(seq, Orientation::Forward, 9).next(), None);
+    }
+
+    #[test]
+    fn test_path_node_sequences() {
+        use crate::{CoreGraphDTO, Path, Step};
+        let mut graph = CoreGraph::new(CoreGraphDTO::default());
+        let a = graph.add_node(b"AAC".to_vec(), None);
+        let b = graph.add_node(b"GTT".to_vec(), None);
+        graph
+            .add_path(Path {
+                name: b"p".to_vec(),
+                steps: vec![
+                    Step::new(a, Orientation::Forward).unwrap(),
+                    Step::new(b, Orientation::Reverse).unwrap(),
+                ],
+                overlaps: vec![],
+            })
+            .unwrap();
+        let seqs: Vec<Vec<u8>> = graph
+            .path_node_sequences(b"p")
+            .unwrap()
+            .map(Cow::into_owned)
+            .collect();
+        assert_eq!(seqs, [b"AAC".to_vec(), b"AAC".to_vec()]);
+        assert!(graph.path_node_sequences(b"missing").is_err());
     }
 
     #[test]
