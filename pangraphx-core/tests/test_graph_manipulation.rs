@@ -550,3 +550,29 @@ fn test_incident_edges_follow_edits() {
     assert_eq!(graph.incident_edge_indices(0), &[0]);
     assert_eq!(graph.incident_edge_indices(1), &[0, 1]);
 }
+
+#[test]
+fn test_remove_node_drops_only_paths_it_empties() {
+    let mut graph = CoreGraph::new(CoreGraphDTO::default());
+    let a = graph.add_node(b"A".to_vec(), None);
+    let b = graph.add_node(b"C".to_vec(), None);
+    let path = |name: &[u8], steps: &[usize]| Path {
+        name: name.to_vec(),
+        steps: steps
+            .iter()
+            .map(|&id| Step::new(id, Orientation::Forward).unwrap())
+            .collect(),
+        overlaps: vec![],
+    };
+    graph.add_path(path(b"empty", &[])).unwrap();
+    graph.add_path(path(b"only_a", &[a])).unwrap();
+    graph.add_path(path(b"a_b", &[a, b])).unwrap();
+
+    graph.remove_node(a).unwrap();
+
+    let names: Vec<&[u8]> = graph.paths().iter().map(|p| p.name.as_slice()).collect();
+    assert_eq!(names, [b"empty".as_slice(), b"a_b"]);
+    assert_eq!(graph.get_path(b"empty").unwrap().steps, Vec::<Step>::new());
+    assert!(graph.get_path(b"only_a").is_err());
+    assert_eq!(graph.get_path(b"a_b").unwrap().steps[0].node_id(), 0);
+}

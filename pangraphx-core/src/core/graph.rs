@@ -182,9 +182,9 @@ impl CoreGraph {
         Ok(())
     }
 
-    /// Removes a node, the edges that touch it and its steps from every path,
-    /// then drops every path that has no steps (including paths that were
-    /// already empty).
+    /// Removes a node, the edges that touch it and its steps from every path.
+    /// A path that visited only this node is left without steps and removed;
+    /// paths that already had no steps are kept.
     ///
     /// Every later node's id drops by one, and edges, paths and names are
     /// renumbered to match. This rewrites all edges and paths, so it takes
@@ -217,11 +217,17 @@ impl CoreGraph {
         }
         self.incident_edges = OnceLock::new();
 
-        // Drop the node's steps from every path, and paths left empty.
+        // Drop the node's steps from every path, then the paths this emptied
+        // (paths that had no steps to begin with stay).
+        let mut emptied = Vec::with_capacity(self.paths.len());
         for path in &mut self.paths {
+            let had_steps = !path.steps.is_empty();
             remove_steps_of(path, node_id)?;
+            emptied.push(had_steps && path.steps.is_empty());
         }
-        self.paths.retain(|path| !path.steps.is_empty());
+        let mut emptied = emptied.into_iter();
+        // `retain` visits the paths in order, one flag each.
+        self.paths.retain(|_| !emptied.next().unwrap_or(false));
         self.path_index = index_paths(&self.paths);
 
         if let Some(names) = self.node_name_map.take() {
