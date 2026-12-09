@@ -51,6 +51,7 @@ struct Segment {
 
 /// A de Bruijn graph that also keeps every input path as a walk through it.
 pub struct ColoredDBG {
+    /// The k-mer graph the paths walk through.
     pub dbg: DeBruijn,
     /// The nodes and paths of the input graph, walked again whenever the
     /// paths are needed.
@@ -777,7 +778,7 @@ mod tests {
         if o == Orientation::Forward {
             seq.to_vec()
         } else {
-            Kmer::from_bases(seq).rev_comp().to_bytes()
+            Kmer::from_bases(seq).unwrap().rev_comp().to_bytes()
         }
     }
 

@@ -44,12 +44,8 @@ use crate::error::PanResult;
 use crate::traits::{GraphParser, GraphSerializer};
 use std::io::{Read, Seek, Write};
 
-/// Codec for odgi's binary graph format.
-///
-/// Node ids are written as odgi ids: numeric node names are kept when they are
-/// distinct positive integers that fit a dense id range (as `odgi build` keeps
-/// GFA segment ids), otherwise nodes are numbered `1..=n`. Parsed nodes are named
-/// by their odgi id. Overlaps are not part of the format and are dropped.
+/// Codec for odgi's binary graph format; see [`GraphFormat::ODGI`](crate::GraphFormat::ODGI)
+/// for what it keeps. Parsed nodes are named by their odgi id.
 pub struct ODGICodec;
 
 impl<R: Read + Seek> GraphParser<R> for ODGICodec {

@@ -7,11 +7,14 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-/// A `CoreGraph` type providing efficient lookup and graph manipulation capabilities.
+/// The mutable form of a graph, with indices for lookups.
+///
+/// Build one with [`CoreGraph::new`] and turn it back into a
+/// [`CoreGraphDTO`] with `CoreGraphDTO::from`, which keeps the path order.
 ///
 /// Like [`CoreGraphDTO`] it is always valid: edges and path steps refer to
-/// existing nodes and path names are unique. Its lookup indices are private
-/// and kept in sync by every edit.
+/// existing nodes and path names are unique. It indexes paths by name and,
+/// once a lookup needs it, edges by node; every edit keeps both in sync.
 #[derive(Debug, Clone)]
 pub struct CoreGraph {
     nodes: Nodes,
@@ -28,6 +31,8 @@ pub struct CoreGraph {
 }
 
 impl CoreGraph {
+    /// Builds a mutable graph from `graph`. The edge index is built lazily,
+    /// on the first lookup that needs it.
     #[must_use]
     pub fn new(graph: CoreGraphDTO) -> Self {
         let GraphParts {
@@ -88,17 +93,12 @@ impl CoreGraph {
 
     // ===== Graph Manipulation Methods =====
 
-    /// Adds a new node to the graph with the given sequence.
-    /// Returns the `NodeId` assigned to the new node.
-    ///
-    /// # Arguments
-    /// * `sequence` - DNA sequence for the new node
-    /// * `name` - Optional name for the node
+    /// Adds a node with `sequence` and, optionally, an original `name`, and
+    /// returns its id (the next index).
     ///
     /// # Examples
     /// ```
-    /// # use pangraphx_core::CoreGraph;
-    /// # use pangraphx_core::CoreGraphDTO;
+    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO};
     /// let mut graph = CoreGraph::new(CoreGraphDTO::default());
     /// let node_id = graph.add_node(b"ACGT".to_vec(), None);
     /// assert_eq!(node_id, 0);
@@ -118,19 +118,15 @@ impl CoreGraph {
         node_id
     }
 
-    /// Adds a new edge to the graph.
-    /// Returns the index of the added edge in the edges vector.
-    ///
-    /// # Arguments
-    /// * `edge` - The edge to add
+    /// Adds an edge and returns its index in [`CoreGraph::edges`]. An edge
+    /// equal to an existing one is added again.
     ///
     /// # Errors
-    /// Returns an error if the `from_node` or `to_node` doesn't exist in the graph.
+    /// Returns an error if `from_node` or `to_node` does not exist.
     ///
     /// # Examples
     /// ```
-    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO};
-    /// # use pangraphx_core::core::core_types::{Edge, Orientation};
+    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO, Edge, Orientation};
     /// let mut graph = CoreGraph::new(CoreGraphDTO::default());
     /// let n1 = graph.add_node(b"ACGT".to_vec(), None);
     /// let n2 = graph.add_node(b"TGCA".to_vec(), None);
@@ -155,20 +151,15 @@ impl CoreGraph {
         Ok(edge_idx)
     }
 
-    /// Adds a new path to the graph.
-    ///
-    /// # Arguments
-    /// * `path` - The path to add
+    /// Adds a path after the existing ones.
     ///
     /// # Errors
-    /// Returns an error if:
-    /// - A path with the same name already exists
-    /// - Any node in the path doesn't exist
+    /// Returns an error if a path of the same name exists or a step refers
+    /// to a missing node.
     ///
     /// # Examples
     /// ```
-    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO};
-    /// # use pangraphx_core::core::core_types::{Path, Step, Orientation};
+    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO, Orientation, Path, Step};
     /// let mut graph = CoreGraph::new(CoreGraphDTO::default());
     /// let n1 = graph.add_node(b"ACGT".to_vec(), None);
     /// let path = Path {
@@ -191,19 +182,16 @@ impl CoreGraph {
         Ok(())
     }
 
-    /// Removes a node from the graph.
-    /// Also removes all edges connected to this node and updates paths.
-    /// This operation is potentially expensive as it requires updating node IDs and paths.
+    /// Removes a node, the edges that touch it and its steps from every path.
+    /// A path that visited only this node is left without steps and removed;
+    /// paths that already had no steps are kept.
     ///
-    /// # Arguments
-    /// * `node_id` - The ID of the node to remove
+    /// Every later node's id drops by one, and edges, paths and names are
+    /// renumbered to match. This rewrites all edges and paths, so it takes
+    /// time linear in the size of the graph.
     ///
     /// # Errors
-    /// Returns an error if the node doesn't exist.
-    ///
-    /// # Note
-    /// This operation renumbers node IDs. All nodes after the removed node
-    /// will have their IDs decremented by 1. Edges and paths are updated accordingly.
+    /// Returns an error if the node does not exist.
     ///
     /// # Examples
     /// ```
@@ -229,11 +217,17 @@ impl CoreGraph {
         }
         self.incident_edges = OnceLock::new();
 
-        // Drop the node's steps from every path, and paths left empty.
+        // Drop the node's steps from every path, then the paths this emptied
+        // (paths that had no steps to begin with stay).
+        let mut emptied = Vec::with_capacity(self.paths.len());
         for path in &mut self.paths {
+            let had_steps = !path.steps.is_empty();
             remove_steps_of(path, node_id)?;
+            emptied.push(had_steps && path.steps.is_empty());
         }
-        self.paths.retain(|path| !path.steps.is_empty());
+        let mut emptied = emptied.into_iter();
+        // `retain` visits the paths in order, one flag each.
+        self.paths.retain(|_| !emptied.next().unwrap_or(false));
         self.path_index = index_paths(&self.paths);
 
         if let Some(names) = self.node_name_map.take() {
@@ -251,18 +245,15 @@ impl CoreGraph {
         Ok(())
     }
 
-    /// Removes an edge from the graph at the specified index.
-    ///
-    /// # Arguments
-    /// * `edge_idx` - The index of the edge to remove in the edges vector
+    /// Removes the edge at `edge_idx` in [`CoreGraph::edges`]. Every later
+    /// edge's index drops by one.
     ///
     /// # Errors
-    /// Returns an error if the edge index is out of bounds.
+    /// Returns an error if the index is out of bounds.
     ///
     /// # Examples
     /// ```
-    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO};
-    /// # use pangraphx_core::core::core_types::{Edge, Orientation};
+    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO, Edge, Orientation};
     /// let mut graph = CoreGraph::new(CoreGraphDTO::default());
     /// let n1 = graph.add_node(b"ACGT".to_vec(), None);
     /// let n2 = graph.add_node(b"TGCA".to_vec(), None);
@@ -291,18 +282,14 @@ impl CoreGraph {
         Ok(())
     }
 
-    /// Removes a path from the graph.
-    ///
-    /// # Arguments
-    /// * `path_name` - The name of the path to remove
+    /// Removes the path named `path_name`, keeping the order of the others.
     ///
     /// # Errors
-    /// Returns an error if the path doesn't exist.
+    /// Returns an error if there is no such path.
     ///
     /// # Examples
     /// ```
-    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO};
-    /// # use pangraphx_core::core::core_types::{Path, Step, Orientation};
+    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO, Orientation, Path, Step};
     /// let mut graph = CoreGraph::new(CoreGraphDTO::default());
     /// let n1 = graph.add_node(b"ACGT".to_vec(), None);
     /// let path = Path {
@@ -327,28 +314,28 @@ impl CoreGraph {
         Ok(())
     }
 
-    /// Returns the number of nodes in the graph.
+    /// The number of nodes.
     #[must_use]
     pub const fn node_count(&self) -> usize {
         self.nodes.len()
     }
 
-    /// Returns the number of edges in the graph.
+    /// The number of edges.
     #[must_use]
     pub const fn edge_count(&self) -> usize {
         self.edges.len()
     }
 
-    /// Returns the number of paths in the graph.
+    /// The number of paths.
     #[must_use]
     pub const fn path_count(&self) -> usize {
         self.paths.len()
     }
 
-    /// Gets a reference to a node by its ID.
+    /// Returns the node with id `node_id`.
     ///
     /// # Errors
-    /// Returns an error if the node doesn't exist.
+    /// Returns an error if the node does not exist.
     pub fn get_node(&self, node_id: NodeId) -> PanResult<&Node> {
         self.nodes.get(node_id).ok_or_else(|| missing_node(node_id))
     }
@@ -356,7 +343,7 @@ impl CoreGraph {
     /// Replaces the sequence of a node.
     ///
     /// # Errors
-    /// Returns an error if the node doesn't exist.
+    /// Returns an error if the node does not exist.
     pub fn set_sequence(&mut self, node_id: NodeId, sequence: Sequence) -> PanResult<()> {
         *self
             .nodes
@@ -365,7 +352,7 @@ impl CoreGraph {
         Ok(())
     }
 
-    /// Gets a reference to an edge by its index.
+    /// Returns the edge at `edge_idx` in [`CoreGraph::edges`].
     ///
     /// # Errors
     /// Returns an error if the edge index is out of bounds.
@@ -375,10 +362,10 @@ impl CoreGraph {
         })
     }
 
-    /// Gets a reference to a path by its name.
+    /// Returns the path named `path_name`.
     ///
     /// # Errors
-    /// Returns an error if the path doesn't exist.
+    /// Returns an error if there is no such path.
     pub fn get_path(&self, path_name: &[u8]) -> PanResult<&Path> {
         self.path_index
             .get(path_name)
@@ -403,8 +390,13 @@ impl CoreGraph {
     /// Returns the edges stored with `node_id` as their `from_node`, in edge
     /// order.
     ///
+    /// A link is stored in one of its two equivalent forms (`a+ -> b+` or
+    /// `b- -> a-`), so this does not list every link leaving the node: use
+    /// [`CoreGraph::has_edge`] to test a link in either form, or
+    /// [`CoreGraph::incident_edge_indices`] for every edge touching the node.
+    ///
     /// # Errors
-    /// Returns an error if the node doesn't exist.
+    /// Returns an error if the node does not exist.
     pub fn get_outgoing_edges(&self, node_id: NodeId) -> PanResult<Vec<&Edge>> {
         self.check_node(node_id)?;
         Ok(self

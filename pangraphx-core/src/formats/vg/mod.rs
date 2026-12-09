@@ -21,7 +21,8 @@ use crate::error::PanResult;
 use crate::traits::{GraphParser, GraphSerializer};
 use std::io::{Read, Seek, Write};
 
-/// Codec for vg's protobuf graph format (`.vg`).
+/// Codec for vg's protobuf graph format (`.vg`); see
+/// [`GraphFormat::VG`](crate::GraphFormat::VG) for what it keeps.
 pub struct VGCodec;
 
 impl<R: Read + Seek> GraphParser<R> for VGCodec {

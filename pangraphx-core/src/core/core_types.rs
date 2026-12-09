@@ -4,11 +4,18 @@ use crate::{PanResult, error::PanGraphXError};
 use std::fmt::{Display, Write};
 use std::ops::Index;
 
-/// A unique identifier for a node/segment in the graph.
+/// A node's id: its index in the graph's [`Nodes`].
+///
+/// Ids are dense (`0..node_count`). [`CoreGraph::remove_node`](crate::CoreGraph::remove_node)
+/// renumbers every later node. The node's original name, if any, is kept
+/// separately (see [`CoreGraphDTO::node_label`](crate::CoreGraphDTO::node_label)).
 pub type NodeId = usize;
 
+/// The name of a path, as raw bytes.
 pub type PathName = Vec<u8>;
+/// The original name of a node (e.g. a GFA segment name), as raw bytes.
 pub type NodeName = Vec<u8>;
+/// A nucleotide sequence, as ASCII bytes (`ACGT`, `N`, IUPAC codes).
 pub type Sequence = Vec<u8>;
 
 /// A node's name as [`CoreGraphDTO::node_label`](crate::CoreGraphDTO::node_label)
@@ -19,7 +26,9 @@ pub type Sequence = Vec<u8>;
 /// lossy UTF-8. Nothing here allocates.
 #[derive(Clone, Copy)]
 pub enum NodeLabel<'a> {
+    /// The node's original name.
     Name(&'a [u8]),
+    /// The node has no name and is labelled by its id.
     Id(NodeId),
 }
 
@@ -82,10 +91,12 @@ impl PartialEq<&str> for NodeLabel<'_> {
     }
 }
 
-/// Represents the orientation of a node traversal.
+/// The direction a node is traversed in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Orientation {
+    /// The node's sequence as stored (`+`).
     Forward,
+    /// The reverse complement of the node's sequence (`-`).
     Reverse,
 }
 
@@ -132,11 +143,16 @@ pub struct Node {
 /// An edge (or link) connecting two nodes with specific orientations.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Edge {
+    /// The node the edge leaves.
     pub from_node: NodeId,
+    /// The orientation `from_node` is traversed in.
     pub from_orient: Orientation,
+    /// The node the edge enters.
     pub to_node: NodeId,
+    /// The orientation `to_node` is traversed in.
     pub to_orient: Orientation,
-    /// Represents overlap
+    /// Number of bases the end of `from_node` shares with the start of
+    /// `to_node` (as oriented); 0 for none.
     pub overlap: u32,
 }
 
@@ -237,8 +253,12 @@ impl std::fmt::Debug for Step {
 /// A uniquely named, ordered traversal through nodes in the graph.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Path {
+    /// The path's name, unique within a graph.
     pub name: PathName,
+    /// The nodes visited, in order.
     pub steps: Vec<Step>,
+    /// Overlap in bases between consecutive steps: either empty (no
+    /// overlaps) or one entry per pair, i.e. `steps.len() - 1` entries.
     pub overlaps: Vec<u32>,
 }
 
@@ -286,6 +306,7 @@ impl Nodes {
         self.0.get_mut(node_id).map(|node| &mut node.sequence)
     }
 
+    /// Returns the node with the given id, or `None` if there is none.
     #[must_use]
     pub fn get(&self, node_id: NodeId) -> Option<&Node> {
         self.0.get(node_id)

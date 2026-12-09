@@ -13,10 +13,10 @@ use crate::error::PanResult;
 use crate::traits::{GraphParser, GraphSerializer};
 use std::io::{Read, Seek, Write};
 
-/// Codec for GFA 1.0 / 1.1 text files.
+/// Codec for GFA 1.0 / 1.1 text files; see [`GraphFormat::GFA`](crate::GraphFormat::GFA)
+/// for what it keeps.
 pub struct GFACodec;
 
-/// Implementation of `GraphParser` for GFA format; see the `reader` module for details.
 impl<R: Read + Seek> GraphParser<R> for GFACodec {
     fn parse(&self, reader: &mut R) -> PanResult<CoreGraphDTO> {
         reader::parse(reader)
@@ -30,10 +30,10 @@ impl GraphSerializer for GFACodec {
 }
 
 /// The header line every GFA written by `PanGraphX` starts with.
-pub(crate) const GFA_HEADER: &[u8] = b"H\tVN:Z:1.0\n";
+pub const GFA_HEADER: &[u8] = b"H\tVN:Z:1.0\n";
 
 #[inline]
-pub(crate) const fn orientation_byte(orientation: Orientation) -> u8 {
+pub const fn orientation_byte(orientation: Orientation) -> u8 {
     match orientation {
         Orientation::Forward => b'+',
         Orientation::Reverse => b'-',

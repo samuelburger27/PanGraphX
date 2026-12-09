@@ -12,7 +12,9 @@ use rayon::prelude::*;
 /// A de Bruijn edge, as the two oriented k-mers it connects.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DbgEdge {
+    /// The k-mer the edge leaves, as the (k+1)-mer spells it.
     pub from: OrientedKmer,
+    /// The k-mer the edge enters, as the (k+1)-mer spells it.
     pub to: OrientedKmer,
 }
 
@@ -21,7 +23,7 @@ pub struct DbgEdge {
 /// The k-mer at index `i` of `kmers` is node `i`. Each edge is stored once,
 /// as its canonical (k+1)-mer: the edge and its reverse-complement twin are
 /// the same (k+1)-mer.
-pub(crate) struct DbgCore<W> {
+pub struct DbgCore<W> {
     pub kmers: Vec<W>,
     pub edges: Vec<W>,
 }
@@ -71,20 +73,20 @@ impl<W: KmerWord> DbgCore<W> {
 
 /// Node id of a canonical k-mer: its rank in the sorted k-mer table.
 #[inline]
-pub(crate) fn kmer_rank<W: Ord + Copy>(kmers: &[W], canonical: W) -> PanResult<usize> {
+pub fn kmer_rank<W: Ord + Copy>(kmers: &[W], canonical: W) -> PanResult<usize> {
     kmers
         .binary_search(&canonical)
         .map_err(|_| PanGraphXError::DeBruijn("k-mer missing from the de Bruijn node table".into()))
 }
 
 /// Overlap of consecutive k-mers (`k - 1`) as stored on edges.
-pub(crate) fn edge_overlap(k: usize) -> PanResult<u32> {
+pub fn edge_overlap(k: usize) -> PanResult<u32> {
     u32::try_from(k.saturating_sub(1))
         .map_err(|_| PanGraphXError::DeBruijn(format!("k-mer size {k} too large")))
 }
 
 /// [`DbgCore`] in the word width chosen for k.
-pub(crate) enum DbgTables {
+pub enum DbgTables {
     /// k <= 31: (k+1)-mers fit in a `u64`.
     Small(DbgCore<u64>),
     /// 31 < k <= 63.
@@ -184,7 +186,7 @@ impl DeBruijn {
         with_core!(&self.tables, core => core
             .kmers
             .iter()
-            .map(|w| Kmer { code: w.to_u128(), k })
+            .map(|w| Kmer::from_word(w.to_u128(), k))
             .collect())
     }
 
@@ -224,7 +226,7 @@ impl DeBruijn {
 }
 
 /// Builds the DTO of a compacted graph.
-pub(crate) fn unitigs_to_dto(
+pub fn unitigs_to_dto(
     unitigs: Unitigs,
     k: usize,
     paths: Vec<crate::Path>,
@@ -249,7 +251,7 @@ pub(crate) fn unitigs_to_dto(
     })
 }
 
-pub(crate) fn build_from_paths<W: KmerWord>(graph: &CoreGraph, k: usize) -> DbgCore<W> {
+pub fn build_from_paths<W: KmerWord>(graph: &CoreGraph, k: usize) -> DbgCore<W> {
     let sets = DbgSets::new();
     graph.extract_path_windows(k, &sets);
     DbgCore::from_sets(sets)
@@ -277,10 +279,11 @@ impl TryFrom<DeBruijn> for CoreGraphDTO {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+pub mod tests {
     use super::*;
     use crate::core::core_types::{Orientation, Path, Step};
     use crate::de_bruijn_conversion::k_mers::MAX_K;
+    use crate::de_bruijn_conversion::word::canonical_bases;
     use std::collections::HashSet;
 
     /// Builds a DTO from node sequences, edges `(from, from_rev, to, to_rev)`
@@ -327,7 +330,7 @@ pub(crate) mod tests {
     }
 
     pub fn canon(s: &[u8]) -> String {
-        String::from_utf8(Kmer::from_bases(s).canonical().to_bytes()).unwrap()
+        String::from_utf8(canonical_bases(s)).unwrap()
     }
 
     pub fn kmer_set(dbg: &DeBruijn) -> HashSet<String> {
@@ -480,7 +483,7 @@ pub(crate) mod tests {
         assert_eq!(edge.overlap, 3);
         // The edge spells ACGTA (or its twin TACGT) along its orientations.
         let spell = |id: usize, o: Orientation| {
-            let k = Kmer::from_bases(&dto.nodes()[id].sequence);
+            let k = Kmer::from_bases(&dto.nodes()[id].sequence).unwrap();
             if o == Orientation::Forward {
                 k
             } else {

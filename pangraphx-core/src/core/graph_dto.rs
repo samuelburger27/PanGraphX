@@ -7,21 +7,26 @@ use std::collections::{HashMap, HashSet};
 /// them and `GraphParts::from` gives them back.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct GraphParts {
+    /// The nodes; a node's id is its index.
     pub nodes: Nodes,
+    /// The edges, which must refer to existing nodes.
     pub edges: Vec<Edge>,
+    /// The paths, whose steps must refer to existing nodes and whose names
+    /// must be unique.
     pub paths: Vec<Path>,
     /// Mapping from `NodeId` to original node names (if available).
     pub node_name_map: Option<HashMap<NodeId, NodeName>>,
 }
 
-/// The main graph data transfer object (DTO) containing nodes, edges, and paths
-/// for serialization and deserialization.
+/// A graph as parsers return it and serializers take it: nodes, edges, paths
+/// and the original node names.
 ///
 /// A `CoreGraphDTO` is always valid: every edge and path step refers to an
 /// existing node, every `node_name_map` key is a node, and path names are
 /// unique. Code holding one can therefore index nodes directly.
 ///
-/// For graph manipulation consider using `CoreGraph` for efficient lookup and manipulation
+/// Build one from [`GraphParts`] with `CoreGraphDTO::try_from`. To look
+/// things up or edit the graph, convert it into a [`CoreGraph`](crate::CoreGraph).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CoreGraphDTO {
     nodes: Nodes,
