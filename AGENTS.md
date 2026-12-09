@@ -103,7 +103,7 @@ Other directories: `docs/odgi_format.md` (ODGI binary layout), `utils/` (fixture
 - Nodes are distinct canonical k-mers, edges distinct canonical (k+1)-mers, stored as sorted 2-bit tables; node id = rank, so output is independent of thread count. `k ≤ 31` uses `u64` words, `k ≤ 63` uses `u128`.
 - Modes: paths (default), full topology (`-t`, every walk of the bidirected graph), colored (`-c`, keeps paths); `-u/--compact` merges non-branching chains into unitigs.
 - Memory is the constraint: keep per-k-mer state to a few bytes and never materialize per-path k-mer vectors. Output is dominated by uncompacted node count.
-- Output: `dbg` writes GFA (or FASTA unitigs with `-u`) straight from the tables (`write_gfa`, `write_unitigs_fasta`); other formats are rejected since they drop the `k − 1` overlaps. Only compacted graphs go through a `CoreGraphDTO`.
+- Output: `dbg` writes GFA (or FASTA unitigs with `-u`) straight from the tables (`write_gfa`, `into_unitig_sequences` + `UnitigSequences::write_fasta`); other formats are rejected since they drop the `k − 1` overlaps. Only compacted graphs go through a `CoreGraphDTO`.
 - Colored paths are never stored: `ColoredDBG` keeps the input graph and the end k-mers of each gap-free segment, and every consumer re-walks the paths with `walk_segments`, so all passes agree on segmentation.
 
 ## Code style
@@ -112,7 +112,8 @@ Other directories: `docs/odgi_format.md` (ODGI binary layout), `utils/` (fixture
 - **No panics in the library**: no `unwrap`/`expect`/unchecked indexing on untrusted data; validate and return an error. Tests may unwrap.
 - **CLI errors**: `anyhow::Result` in handlers with `.context(...)`; `main.rs` prints the chain. Usage errors go through clap.
 - **Logging**: `log` macros (`debug!`, `info!`, `warn!`). Logs go to stderr; the CLI shows `info` (progress) by default, `-q` / `-v` change that and `RUST_LOG` overrides. stdout is for data only (`println!` only for actual CLI output), since `-o -` writes graphs there.
-- **Module visibility**: inside `formats/<name>/`, share items between sibling files with `pub(super)` (`pub(crate)` in a private module trips clippy's `redundant_pub_crate`). Unit tests that need internals of several submodules go in `<name>/tests.rs`.
+- **Public API**: every module of `pangraphx-core` is private; the public API is what `lib.rs` re-exports, so export new public items there. `lib.rs` warns on `missing_docs` (denied with the other warnings), and the crate docs are `pangraphx-core/README.md`, whose examples run as doctests.
+- **Module visibility**: since the modules are private, `pub` items in them are crate-visible; use `pub` rather than `pub(crate)` (clippy's `redundant_pub_crate`). Inside `formats/<name>/`, share items between sibling files with `pub(super)`. Unit tests that need internals of several submodules go in `<name>/tests.rs`.
 - **Safety**: safe Rust; any `unsafe` needs a measured reason and a `// SAFETY:` comment.
 - **Performance**: large inputs (e.g. HPRC chr22) are the target. Stream I/O, avoid per-element allocation in hot loops, parallelize with `rayon`, and keep output deterministic.
 - Match surrounding code: doc comments on public items (`# Errors` sections where clippy asks), module-level `//!` docs describing the algorithm or format.
@@ -120,7 +121,7 @@ Other directories: `docs/odgi_format.md` (ODGI binary layout), `utils/` (fixture
 ## Adding a format
 
 1. Add `formats/<name>/` with a codec struct in `mod.rs` implementing `GraphParser` and/or `GraphSerializer` by delegating to `reader.rs` / `writer.rs` (split further into submodules when they grow; shared helpers go to `formats/common/`).
-2. Export it from `formats/mod.rs`.
+2. Export it from `formats/mod.rs` and re-export the codec from `lib.rs`.
 3. Register it in `GraphFormat` (`lib.rs`): variant, `iter`, `Display`, extension mapping, parser/serializer, description.
 4. Add a `Fidelity` constant in `tests/common/mod.rs`, round-trip tests, and fixtures.
 
