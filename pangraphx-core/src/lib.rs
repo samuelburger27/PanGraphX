@@ -58,6 +58,8 @@
 //! Library APIs typically return [`PanResult<T>`](PanResult), an alias around
 //! [`PanGraphXError`]
 
+#![warn(missing_docs)]
+
 // The modules are private: the public API is what this file re-exports.
 mod core;
 mod de_bruijn_conversion;
@@ -181,6 +183,7 @@ impl GraphFormat {
         }
     }
 
+    /// Returns a one-sentence description of the format, for help texts.
     #[must_use]
     pub const fn get_description(&self) -> &str {
         match self {

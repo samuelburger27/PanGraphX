@@ -12,7 +12,9 @@ use rayon::prelude::*;
 /// A de Bruijn edge, as the two oriented k-mers it connects.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DbgEdge {
+    /// The k-mer the edge leaves, as the (k+1)-mer spells it.
     pub from: OrientedKmer,
+    /// The k-mer the edge enters, as the (k+1)-mer spells it.
     pub to: OrientedKmer,
 }
 
