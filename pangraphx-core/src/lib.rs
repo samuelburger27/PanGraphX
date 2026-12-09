@@ -10,29 +10,29 @@ mod formats;
 pub(crate) mod proto_gen;
 mod traits;
 
-/// Graph primitives: nodes, edges, paths and their identifiers.
+// Graph primitives: nodes, edges, paths and their identifiers.
 pub use crate::core::core_types::{
     Edge, Node, NodeId, NodeLabel, NodeName, Nodes, Orientation, Path, PathName, Sequence, Step,
 };
-/// Graph statistics produced by [`CoreGraph::compute_stats`].
+// Graph statistics produced by `CoreGraph::compute_stats`.
 pub use crate::core::stats::{DegreeStats, GraphStats, LenStats, PathStats};
-/// The two graph types and the unvalidated parts of a graph.
+// The two graph types and the unvalidated parts of a graph.
 pub use crate::core::{
     graph::CoreGraph,
     graph_dto::{CoreGraphDTO, GraphParts},
 };
-/// de Bruijn graphs and their k-mers.
+// de Bruijn graphs and their k-mers.
 pub use crate::de_bruijn_conversion::{
     UnitigSequences,
     colored_dbg::ColoredDBG,
     de_bruijn_graph::{DbgEdge, DeBruijn},
     k_mers::{Kmer, MAX_K, OrientedKmer},
 };
-/// The error type and the result alias of every fallible API.
+// The error type and the result alias of every fallible API.
 pub use crate::error::{PanGraphXError, PanResult};
-/// The codec of each format, for use without [`GraphFormat`] dispatch.
+// The codec of each format, for use without `GraphFormat` dispatch.
 pub use crate::formats::{FastgCodec, GBZCodec, GFACodec, ODGICodec, VGCodec};
-/// The traits every codec implements.
+// The traits every codec implements.
 pub use crate::traits::{GraphParser, GraphSerializer};
 
 use std::fmt::Display;
