@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 
 /// A summary of structural statistics for a [`CoreGraph`].
 #[derive(Debug, Clone, PartialEq, Default)]
+#[non_exhaustive]
 pub struct GraphStats {
     /// Total number of nodes.
     pub node_count: usize,
@@ -43,6 +44,7 @@ pub struct GraphStats {
 
 /// Distribution of node sequence lengths.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[non_exhaustive]
 pub struct LenStats {
     /// Number of sequences considered.
     pub count: usize,
@@ -60,6 +62,7 @@ pub struct LenStats {
 
 /// Min/max/mean summary of a degree distribution.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[non_exhaustive]
 pub struct DegreeStats {
     /// Smallest degree.
     pub min: usize,
@@ -71,6 +74,7 @@ pub struct DegreeStats {
 
 /// Distribution of path lengths, in base pairs and in steps (node count).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[non_exhaustive]
 pub struct PathStats {
     /// Number of paths.
     pub count: usize,
