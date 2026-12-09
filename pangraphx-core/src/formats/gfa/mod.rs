@@ -13,10 +13,10 @@ use crate::error::PanResult;
 use crate::traits::{GraphParser, GraphSerializer};
 use std::io::{Read, Seek, Write};
 
-/// Codec for GFA 1.0 / 1.1 text files.
+/// Codec for GFA 1.0 / 1.1 text files; see [`GraphFormat::GFA`](crate::GraphFormat::GFA)
+/// for what it keeps.
 pub struct GFACodec;
 
-/// Implementation of `GraphParser` for GFA format; see the `reader` module for details.
 impl<R: Read + Seek> GraphParser<R> for GFACodec {
     fn parse(&self, reader: &mut R) -> PanResult<CoreGraphDTO> {
         reader::parse(reader)

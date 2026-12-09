@@ -4,7 +4,11 @@ use crate::{PanResult, error::PanGraphXError};
 use std::fmt::{Display, Write};
 use std::ops::Index;
 
-/// A unique identifier for a node/segment in the graph.
+/// A node's id: its index in the graph's [`Nodes`].
+///
+/// Ids are dense (`0..node_count`). [`CoreGraph::remove_node`](crate::CoreGraph::remove_node)
+/// renumbers every later node. The node's original name, if any, is kept
+/// separately (see [`CoreGraphDTO::node_label`](crate::CoreGraphDTO::node_label)).
 pub type NodeId = usize;
 
 /// The name of a path, as raw bytes.
@@ -87,7 +91,7 @@ impl PartialEq<&str> for NodeLabel<'_> {
     }
 }
 
-/// Represents the orientation of a node traversal.
+/// The direction a node is traversed in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Orientation {
     /// The node's sequence as stored (`+`).

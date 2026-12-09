@@ -19,7 +19,8 @@ use crate::traits::{GraphParser, GraphSerializer};
 use gbz_construct::Orientation as GbzOrientation;
 use std::io::{Read, Seek, Write};
 
-/// Codec for the GBZ format (GBWT paths plus the node sequences).
+/// Codec for the GBZ format (GBWT paths plus the node sequences); see
+/// [`GraphFormat::GBZ`](crate::GraphFormat::GBZ) for what it keeps.
 pub struct GBZCodec;
 
 impl<R: Read + Seek> GraphParser<R> for GBZCodec {

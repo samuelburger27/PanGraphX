@@ -38,19 +38,45 @@ pub use crate::traits::{GraphParser, GraphSerializer};
 use std::fmt::Display;
 use std::io::{Read, Seek};
 
-/// Supported graph formats
+/// A graph file format. Every format can be both read and written.
+///
+/// Resolve one from a file extension with [`from_extension`](Self::from_extension),
+/// list them with [`iter`](Self::iter), and get its codec with
+/// [`get_parser`](Self::get_parser) / [`get_serializer`](Self::get_serializer)
+/// (or use [`CoreGraphDTO::load`] and [`CoreGraphDTO::save`]). Each variant
+/// says what the format keeps of a graph.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum GraphFormat {
-    /// GBZ compressed graph format.
+    /// GBZ (`.gbz`): GBWT-compressed paths plus the node sequences, as
+    /// written by `vg gbwt` (GBZ version 2, which vg reads).
+    ///
+    /// Keeps only what the paths imply: no overlaps, no nodes or edges off
+    /// every path, and no repeated edges. Writing needs at least one path
+    /// step. Unlike `vg gbwt`, nodes are not chopped to 1024 bp.
     GBZ,
-    /// Graphical Fragment Assembly format.
+    /// GFA 1.0 / 1.1 (`.gfa`), the text format.
+    ///
+    /// Keeps everything the graph model holds; optional fields (tags) are
+    /// not part of it and are skipped. `W` (walk) lines are read as paths
+    /// named the way vg names them; `C` and `J` lines are ignored. Written as
+    /// GFA 1.0 with `S`, `L` and `P` lines.
     GFA,
-    /// Variation Graph format.
+    /// vg's protobuf graph (`.vg`).
+    ///
+    /// Node ids are kept when every node name is a distinct, positive,
+    /// canonically written integer; otherwise nodes are numbered `1..=n`.
+    /// Per-step path overlaps are dropped.
     VG,
-    /// FASTG graph format.
+    /// FASTG (`.fastg`) in the `SPAdes` / Bandage dialect.
+    ///
+    /// Keeps nodes and edges only: paths and overlaps are dropped.
     FASTG,
-    /// ODGI binary graph format.
+    /// odgi's binary graph (`.og`), read and written natively.
+    ///
+    /// Numeric node names are kept as ids when they are distinct positive
+    /// integers in a dense range (as `odgi build` keeps GFA segment ids);
+    /// otherwise nodes are numbered `1..=n`. Overlaps are dropped.
     ODGI,
 }
 
