@@ -778,7 +778,7 @@ mod tests {
         if o == Orientation::Forward {
             seq.to_vec()
         } else {
-            Kmer::from_bases(seq).rev_comp().to_bytes()
+            Kmer::from_bases(seq).unwrap().rev_comp().to_bytes()
         }
     }
 
