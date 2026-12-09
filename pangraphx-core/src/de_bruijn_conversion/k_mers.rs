@@ -1,7 +1,7 @@
 use std::fmt::Debug;
 use std::fmt::Display;
 
-use super::word::{ENCODE, KmerWord, Spelled, decode_word, mask, rev_comp_word};
+use super::word::{ENCODE, KmerWord, Spelled, decode_word, rev_comp_word};
 use crate::core::core_types::Orientation;
 use crate::error::{PanGraphXError, PanResult};
 
@@ -27,25 +27,6 @@ pub fn validate_k(k: usize) -> PanResult<()> {
 #[inline]
 const fn encode_lossy(b: u8) -> u8 {
     ENCODE[b as usize] & 3
-}
-
-/// Performs a "rolling" update of a k-mer code.
-///
-/// This operation simulates a sliding window moving one base to the right.
-/// 1. Masks the current code to remove the most significant base (the oldest).
-/// 2. Left-shifts the result by 2 bits.
-/// 3. ORs the new base into the least significant position.
-///
-/// Non-nucleotide bases are encoded as 'A'.
-///
-/// # Arguments
-/// * `code`: The current 2-bit encoded k-mer.
-/// * `k`: The length of the k-mer (must be 1 <= k <= 63).
-/// * `next_base`: The ASCII byte of the incoming nucleotide.
-#[must_use]
-pub fn roll_kmer(code: u128, k: usize, next_base: u8) -> u128 {
-    let next_code = u128::from(encode_lossy(next_base));
-    ((code & mask::<u128>(k - 1)) << 2) | next_code
 }
 
 /// A compact representation of a DNA k-mer.
@@ -146,8 +127,7 @@ impl OrientedKmer {
     ///
     /// Determines if the provided code corresponds to the Forward or Reverse
     /// canonical direction.
-    #[must_use]
-    pub fn from_code(code: u128, k: usize) -> Self {
+    fn from_code(code: u128, k: usize) -> Self {
         let raw = Kmer { code, k };
         let canonical = raw.canonical();
         let direction = Orientation::from(canonical.code != raw.code);
@@ -252,21 +232,5 @@ mod tests {
         let ok_rev = OrientedKmer::from_bases(b"TTTT");
         assert_eq!(ok_rev.direction, Orientation::Reverse);
         assert_eq!(ok_rev.kmer.to_bytes(), b"AAAA");
-    }
-
-    // --- Rolling Tests ---
-
-    #[test]
-    fn test_roll_kmer_logic() {
-        let k = 4;
-        // Start: ACGT
-        let start_seq = b"ACGT";
-        let start_kmer = Kmer::from_bases(start_seq);
-
-        // Roll in 'A' -> Should become CGTA
-        let next_code = roll_kmer(start_kmer.code, k, b'A');
-        let next_kmer = Kmer { code: next_code, k };
-
-        assert_eq!(next_kmer.to_bytes(), b"CGTA");
     }
 }

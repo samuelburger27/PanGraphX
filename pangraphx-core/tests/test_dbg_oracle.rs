@@ -8,7 +8,6 @@
 mod common;
 
 use common::{fixture, from_bytes, load, to_bytes};
-use pangraphx_core::core::core_types::Nodes;
 use pangraphx_core::*;
 use rstest::rstest;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};

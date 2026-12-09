@@ -1,4 +1,4 @@
-pub(crate) mod common;
+pub mod common;
 pub mod fastg;
 pub mod gbz;
 pub mod gfa;

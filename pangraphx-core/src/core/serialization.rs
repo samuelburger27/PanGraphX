@@ -5,10 +5,6 @@ use std::fs::File;
 use std::io::{BufRead, BufReader, Seek, Write};
 use std::path::Path;
 
-pub trait GraphReader: BufRead + Seek {}
-
-impl<T: BufRead + Seek> GraphReader for T {}
-
 impl CoreGraphDTO {
     /// # Errors
     /// Returns an error if the file cannot be opened or the graph cannot be parsed.
@@ -20,7 +16,7 @@ impl CoreGraphDTO {
 
     /// # Errors
     /// Returns an error if the graph cannot be parsed from the reader.
-    pub fn load<R: GraphReader>(reader: &mut R, format: GraphFormat) -> PanResult<Self> {
+    pub fn load<R: BufRead + Seek>(reader: &mut R, format: GraphFormat) -> PanResult<Self> {
         format.get_parser::<R>().parse(reader)
     }
 

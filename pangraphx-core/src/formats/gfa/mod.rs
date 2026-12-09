@@ -30,10 +30,10 @@ impl GraphSerializer for GFACodec {
 }
 
 /// The header line every GFA written by `PanGraphX` starts with.
-pub(crate) const GFA_HEADER: &[u8] = b"H\tVN:Z:1.0\n";
+pub const GFA_HEADER: &[u8] = b"H\tVN:Z:1.0\n";
 
 #[inline]
-pub(crate) const fn orientation_byte(orientation: Orientation) -> u8 {
+pub const fn orientation_byte(orientation: Orientation) -> u8 {
     match orientation {
         Orientation::Forward => b'+',
         Orientation::Reverse => b'-',

@@ -49,14 +49,14 @@ const COMPLEMENT: [u8; 256] = {
 /// Complements a single nucleotide (IUPAC codes included), preserving case.
 /// Any other byte is returned unchanged.
 #[must_use]
-pub(crate) const fn complement_base(b: u8) -> u8 {
+pub const fn complement_base(b: u8) -> u8 {
     COMPLEMENT[b as usize]
 }
 
 /// Iterator over the bases of a node sequence read in a given orientation:
 /// the sequence itself for `Forward`, its reverse complement for `Reverse`.
 /// Unlike [`CoreGraph::path_node_sequences`] it never allocates.
-pub(crate) struct OrientedBases<'a> {
+pub struct OrientedBases<'a> {
     bases: std::slice::Iter<'a, u8>,
     reverse: bool,
 }
@@ -76,11 +76,7 @@ impl Iterator for OrientedBases<'_> {
 
 /// Returns the bases of `sequence` read in `orientation`, skipping the first
 /// `skip` of them (the overlap with the previous node of a walk).
-pub(crate) fn oriented_bases(
-    sequence: &[u8],
-    orientation: Orientation,
-    skip: usize,
-) -> OrientedBases<'_> {
+pub fn oriented_bases(sequence: &[u8], orientation: Orientation, skip: usize) -> OrientedBases<'_> {
     let skip = skip.min(sequence.len());
     let bases = match orientation {
         Orientation::Forward => &sequence[skip..],
