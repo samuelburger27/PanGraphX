@@ -34,20 +34,21 @@ impl GraphSerializer for GBZCodec {
     }
 }
 
-impl From<GbzOrientation> for Orientation {
-    fn from(o: GbzOrientation) -> Self {
-        match o {
-            GbzOrientation::Forward => Self::Forward,
-            GbzOrientation::Reverse => Self::Reverse,
-        }
+// Plain functions rather than `From` impls: a trait impl between our type
+// and a dependency's would make `gbz_construct` part of the public API.
+
+/// Our orientation for a GBZ orientation.
+pub(super) const fn from_gbz(o: GbzOrientation) -> Orientation {
+    match o {
+        GbzOrientation::Forward => Orientation::Forward,
+        GbzOrientation::Reverse => Orientation::Reverse,
     }
 }
 
-impl From<Orientation> for GbzOrientation {
-    fn from(o: Orientation) -> Self {
-        match o {
-            Orientation::Forward => Self::Forward,
-            Orientation::Reverse => Self::Reverse,
-        }
+/// The GBZ orientation for one of ours.
+pub(super) const fn to_gbz(o: Orientation) -> GbzOrientation {
+    match o {
+        Orientation::Forward => GbzOrientation::Forward,
+        Orientation::Reverse => GbzOrientation::Reverse,
     }
 }

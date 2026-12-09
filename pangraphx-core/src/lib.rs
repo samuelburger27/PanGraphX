@@ -58,12 +58,13 @@
 //! Library APIs typically return [`PanResult<T>`](PanResult), an alias around
 //! [`PanGraphXError`]
 
-pub mod core;
-pub mod de_bruijn_conversion;
-pub mod error;
-pub mod formats;
-pub mod proto_gen;
-pub mod traits;
+// The modules are private: the public API is what this file re-exports.
+mod core;
+mod de_bruijn_conversion;
+mod error;
+mod formats;
+pub(crate) mod proto_gen;
+mod traits;
 
 /// Graph primitives: nodes, edges, paths and their identifiers.
 pub use crate::core::core_types::{

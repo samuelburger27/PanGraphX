@@ -5,6 +5,7 @@
 //! which is what makes reading large graphs fast.
 
 use super::flat_bwt::FlatBwt;
+use super::from_gbz;
 use crate::core::core_types::{Edge, NodeId, Nodes, Path, Step};
 use crate::core::graph_dto::{CoreGraphDTO, GraphParts};
 use crate::error::{PanGraphXError, PanResult};
@@ -209,9 +210,9 @@ fn push_canonical_edges(
             if support::edge_is_canonical((from.key, orientation), (to_key, to_orient)) {
                 edges.push(Edge {
                     from_node,
-                    from_orient: orientation.into(),
+                    from_orient: from_gbz(orientation),
                     to_node,
-                    to_orient: to_orient.into(),
+                    to_orient: from_gbz(to_orient),
                     overlap: 0, // GBZ does not store overlap information
                 });
             }
@@ -347,7 +348,7 @@ fn decode_path(
             if index.get(previous) == Some(graph_node) {
                 return Err(not_segments(node));
             }
-            steps.push(Step::new(graph_node, orientation.into())?);
+            steps.push(Step::new(graph_node, from_gbz(orientation))?);
         }
         expected = (index.get(next) == Some(graph_node)).then_some((next, orientation));
 

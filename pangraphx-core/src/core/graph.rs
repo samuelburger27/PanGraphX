@@ -97,8 +97,7 @@ impl CoreGraph {
     ///
     /// # Examples
     /// ```
-    /// # use pangraphx_core::CoreGraph;
-    /// # use pangraphx_core::CoreGraphDTO;
+    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO};
     /// let mut graph = CoreGraph::new(CoreGraphDTO::default());
     /// let node_id = graph.add_node(b"ACGT".to_vec(), None);
     /// assert_eq!(node_id, 0);
@@ -129,8 +128,7 @@ impl CoreGraph {
     ///
     /// # Examples
     /// ```
-    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO};
-    /// # use pangraphx_core::core::core_types::{Edge, Orientation};
+    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO, Edge, Orientation};
     /// let mut graph = CoreGraph::new(CoreGraphDTO::default());
     /// let n1 = graph.add_node(b"ACGT".to_vec(), None);
     /// let n2 = graph.add_node(b"TGCA".to_vec(), None);
@@ -167,8 +165,7 @@ impl CoreGraph {
     ///
     /// # Examples
     /// ```
-    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO};
-    /// # use pangraphx_core::core::core_types::{Path, Step, Orientation};
+    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO, Orientation, Path, Step};
     /// let mut graph = CoreGraph::new(CoreGraphDTO::default());
     /// let n1 = graph.add_node(b"ACGT".to_vec(), None);
     /// let path = Path {
@@ -261,8 +258,7 @@ impl CoreGraph {
     ///
     /// # Examples
     /// ```
-    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO};
-    /// # use pangraphx_core::core::core_types::{Edge, Orientation};
+    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO, Edge, Orientation};
     /// let mut graph = CoreGraph::new(CoreGraphDTO::default());
     /// let n1 = graph.add_node(b"ACGT".to_vec(), None);
     /// let n2 = graph.add_node(b"TGCA".to_vec(), None);
@@ -301,8 +297,7 @@ impl CoreGraph {
     ///
     /// # Examples
     /// ```
-    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO};
-    /// # use pangraphx_core::core::core_types::{Path, Step, Orientation};
+    /// # use pangraphx_core::{CoreGraph, CoreGraphDTO, Orientation, Path, Step};
     /// let mut graph = CoreGraph::new(CoreGraphDTO::default());
     /// let n1 = graph.add_node(b"ACGT".to_vec(), None);
     /// let path = Path {

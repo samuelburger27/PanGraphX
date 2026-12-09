@@ -1,5 +1,6 @@
 //! GBZ writer: the graph and a GBWT of its paths, as GBZ version 2.
 
+use super::to_gbz;
 use crate::core::graph_dto::CoreGraphDTO;
 use crate::error::{PanGraphXError, PanResult};
 use gbz_construct::sequences::Sequences;
@@ -96,7 +97,7 @@ fn build_gbwt(graph: &CoreGraphDTO, skipped_nodes: usize) -> PanResult<GBWT> {
         for step in &path.steps {
             encoded_path.push(support::encode_node(
                 step.node_id() - skipped_nodes + 1,
-                step.orientation().into(),
+                to_gbz(step.orientation()),
             ));
         }
         gbwt_builder
