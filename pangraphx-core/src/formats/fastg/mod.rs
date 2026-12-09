@@ -29,7 +29,8 @@ use crate::error::PanResult;
 use crate::traits::{GraphParser, GraphSerializer};
 use std::io::{Read, Seek, Write};
 
-/// Codec for FASTG in the `SPAdes` / Bandage dialect.
+/// Codec for FASTG in the `SPAdes` / Bandage dialect; see
+/// [`GraphFormat::FASTG`](crate::GraphFormat::FASTG) for what it keeps.
 pub struct FastgCodec;
 
 impl<R: Read + Seek> GraphParser<R> for FastgCodec {
