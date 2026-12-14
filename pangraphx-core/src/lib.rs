@@ -70,13 +70,15 @@ pub enum GraphFormat {
     VG,
     /// FASTG (`.fastg`) in the `SPAdes` / Bandage dialect.
     ///
-    /// Keeps nodes and edges only: paths and overlaps are dropped.
+    /// Keeps nodes and edges only: paths and overlaps are dropped, and a
+    /// repeated edge is kept once.
     FASTG,
     /// odgi's binary graph (`.og`), read and written natively.
     ///
     /// Numeric node names are kept as ids when they are distinct positive
     /// integers in a dense range (as `odgi build` keeps GFA segment ids);
-    /// otherwise nodes are numbered `1..=n`. Overlaps are dropped.
+    /// otherwise nodes are numbered `1..=n`. Overlaps are dropped and a
+    /// repeated edge is kept once.
     ODGI,
 }
 

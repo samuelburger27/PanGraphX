@@ -49,8 +49,8 @@ codec for either direction (`get_parser` / `get_serializer`).
 | GFA 1.0 / 1.1 | `.gfa` | ✓ | ✓ | `W` lines become paths with vg-style names and are written as `P` lines; `C`/`J` lines are ignored |
 | VG (protobuf) | `.vg` | ✓ | ✓ | Per-step path overlaps are dropped |
 | GBZ | `.gbz` | ✓ | ✓ | Keeps only what its paths imply (no overlaps, off-path or repeated edges); nodes are not chopped to 1024 bp |
-| ODGI | `.og` | ✓ | ✓ | Native reader/writer (no `odgi` dependency); overlaps are dropped |
-| FASTG | `.fastg` | ✓ | ✓ | `SPAdes` dialect; paths and overlaps are dropped |
+| ODGI | `.og` | ✓ | ✓ | Native reader/writer (no `odgi` dependency); overlaps are dropped, repeated edges kept once |
+| FASTG | `.fastg` | ✓ | ✓ | `SPAdes` dialect; paths and overlaps are dropped, repeated edges kept once |
 
 VG and ODGI preserve node ids only when every node name is a distinct, positive,
 canonically written integer; otherwise nodes are renumbered `1..=n`.
