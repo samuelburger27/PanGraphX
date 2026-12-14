@@ -38,6 +38,11 @@ GFA to FASTG for us.
 segment names, including `0` and `007`, and is a regression test for node-id
 collisions in formats that need integer ids (VG, ODGI).
 
+`gfa/repeated_links.gfa` is hand-authored: it repeats links verbatim, in their
+mirrored form (`b- -> a-` for `a+ -> b+`), as a self loop and off every path,
+so the tests check which formats keep the copies (GFA, VG) and which keep each
+link once (GBZ, ODGI, FASTG, and files written by vg or odgi).
+
 HPRC v1.0 whole-genome minigraph graph (rGFA, no paths), benchmark only.
 `utils/download_gfa.sh` fetches it and renames segments `s<N>` to `<N>` for odgi:
 

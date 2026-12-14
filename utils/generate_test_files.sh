@@ -39,7 +39,7 @@ have() { command -v "$1" >/dev/null 2>&1; }
 # (names_mixed) and ignores W lines (walks), and `vg gbwt` keeps only the
 # start of a walk's `[start-end]` subrange (walks). `vg gbwt --max-node 0`
 # keeps nodes unchopped.
-FIXTURES=(tiny names_mixed random phix escherichia_phage_lambda walks)
+FIXTURES=(tiny names_mixed random phix escherichia_phage_lambda walks repeated_links)
 skipped() {
     case "$1:$2" in
         tiny:vg|names_mixed:og|walks:gbz|walks:og) return 0 ;;
