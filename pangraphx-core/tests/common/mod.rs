@@ -59,10 +59,12 @@ impl Fidelity {
         path_overlaps: false,
         ..Self::GFA
     };
-    /// `vg view` of a VG file: ids as the VG writer chose them, no overlaps.
+    /// `vg view` of a VG file: ids as the VG writer chose them, no overlaps,
+    /// and every link once (vg keeps a single copy of a repeated link).
     pub const VG_VIEW: Self = Self {
         names: Names::Renumbered,
         overlaps: false,
+        multi_edges: false,
         ..Self::VG
     };
     /// GBZ derives the graph from the paths in the GBWT.
@@ -73,21 +75,26 @@ impl Fidelity {
         multi_edges: false,
         ..Self::GFA
     };
+    /// odgi numbers nodes itself, has no overlaps and stores every link once.
     pub const ODGI: Self = Self {
         names: Names::Renumbered,
         overlaps: false,
         path_overlaps: false,
+        multi_edges: false,
         ..Self::GFA
     };
+    /// FASTG lists each node's successors, without overlaps, paths or
+    /// repeated links.
     pub const FASTG: Self = Self {
         overlaps: false,
         path_overlaps: false,
         paths: false,
+        multi_edges: false,
         ..Self::GFA
     };
 
-    /// A VG file written by vg from `source`: vg keeps integer names as ids
-    /// and renumbers other names in its own order.
+    /// A VG file written by vg from `source`: vg keeps integer names as ids,
+    /// renumbers other names in its own order and keeps every link once.
     #[must_use]
     pub fn written_by_vg(source: &CoreGraphDTO) -> Self {
         let names = if has_numeric_names(source) {
@@ -95,7 +102,10 @@ impl Fidelity {
         } else {
             Names::BySequence
         };
-        Self::VG.with_names(names)
+        Self {
+            multi_edges: false,
+            ..Self::VG.with_names(names)
+        }
     }
 
     #[must_use]
