@@ -1,0 +1,3 @@
+command,time_wall_clock_unit,time_wall_clock_mean,time_wall_clock_stddev,time_wall_clock_median,time_wall_clock_min,time_wall_clock_max,memory_peak_resident_unit,memory_peak_resident_mean,memory_peak_resident_stddev,memory_peak_resident_median,memory_peak_resident_min,memory_peak_resident_max
+pangraphx,s,0.05839290622,0.010499757757817963,0.05584861472000001,0.047376596720000004,0.07980504672000001,MiB,31.26953125,0.2794235641670286,31.2109375,30.90234375,31.80859375
+vg,s,0.03946063452,0.005759506954988573,0.03792037922000001,0.034705088720000006,0.05522534072000001,MiB,51.054296875,1.3525511823188432,50.806640625,49.0625,52.51953125

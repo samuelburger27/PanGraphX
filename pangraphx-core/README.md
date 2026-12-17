@@ -184,15 +184,15 @@ via the CLI on HPRC v1.1 chr22 (659 MB GFA, 1.28 M nodes):
 
 | Conversion | vs. | `PanGraphX` | reference | Speedup |
 |---|---|---:|---:|---:|
-| GFA → VG | `vg convert` | **1.8 s** / 0.6 GiB | 269.8 s / 17.3 GiB | **150×** (29× less memory) |
-| VG → GFA | `vg convert` | **7.2 s** / 2.0 GiB | 38.2 s / 4.2 GiB | **5.3×** |
-| GFA → OG | `odgi build` | **2.5 s** / 1.4 GiB | 7.2 s / 1.6 GiB | **2.9×** |
-| OG → GFA | `odgi view` | **2.6 s** / 1.3 GiB | 6.7 s / 0.9 GiB | **2.6×** |
-| GFA → GBZ | `vg gbwt` | **33.4 s** / 1.3 GiB | 36.3 s / 1.8 GiB | **1.1×** |
+| GFA → VG | `vg convert` | **2.0 s** / 0.6 GiB | 279.8 s / 17.2 GiB | **142×** (28× less memory) |
+| VG → GFA | `vg convert` | **2.0 s** / 1.5 GiB | 38.0 s / 4.2 GiB | **19×** |
+| GFA → OG | `odgi build` | **1.6 s** / 0.9 GiB | 7.2 s / 1.6 GiB | **4.4×** |
+| OG → GFA | `odgi view` | **1.2 s** / 1.1 GiB | 6.6 s / 0.9 GiB | **5.7×** |
+| GFA → GBZ | `vg gbwt` | **30.9 s** / 1.3 GiB | 36.2 s / 1.8 GiB | **1.17×** |
 
-Wall-clock time (mean of 3 runs) / peak RSS against vg v1.73.0 and odgi
-v0.9.4, all threads. Full results and reproduction:
-[`benchmarks/README.md`](https://github.com/samuelburger27/PanGraphX/blob/main/benchmarks/README.md).
+Mean wall-clock time / median peak RSS over 10 runs (3 for GFA → VG) against
+vg v1.73.0 and odgi v0.9.4, all threads. Full results and reproduction:
+[`benchmarks/RESULTS.md`](https://github.com/samuelburger27/PanGraphX/blob/main/benchmarks/RESULTS.md).
 
 Work runs on the global `rayon` thread pool; to limit the threads, call the
 library inside `rayon::ThreadPool::install`.

@@ -24,26 +24,26 @@ otherwise nodes are numbered `1..=n`.
 
 ## Performance
 
-> **Converts the HPRC chr22 graph to VG in 1.8 s instead of 4.5 minutes:
-> 150× faster than `vg convert` with 29× less memory.**
+> **Converts the HPRC chr22 graph to VG in 2.0 s instead of 4.7 minutes:
+> 142× faster than `vg convert` with 28× less memory.**
 > Faster than vg and odgi in 5 of 6 conversions on large graphs.
 
 | Conversion | vs. | chr22 PanGraphX | chr22 reference | Speedup | ecoli50 speedup |
 |---|---|---:|---:|---:|---:|
-| GFA → VG | `vg convert` | **1.8 s** / 0.6 GiB | 269.8 s / 17.3 GiB | **150×** | **98×** |
-| VG → GFA | `vg convert` | **7.2 s** / 2.0 GiB | 38.2 s / 4.2 GiB | **5.3×** | **5.7×** |
-| GFA → OG | `odgi build` | **2.5 s** / 1.4 GiB | 7.2 s / 1.6 GiB | **2.9×** | **2.8×** |
-| OG → GFA | `odgi view` | **2.6 s** / 1.3 GiB | 6.7 s / 0.9 GiB | **2.6×** | **2.3×** |
-| GFA → GBZ | `vg gbwt` | **33.4 s** / 1.3 GiB | 36.3 s / 1.8 GiB | **1.1×** | **1.4×** |
-| GBZ → GFA | `vg convert` | 1.5 s / 0.7 GiB | **1.0 s** / 0.6 GiB | 0.7× | 0.7× |
+| GFA → VG | `vg convert` | **2.0 s** / 0.6 GiB | 279.8 s / 17.2 GiB | **142×** | **102×** |
+| VG → GFA | `vg convert` | **2.0 s** / 1.5 GiB | 38.0 s / 4.2 GiB | **19×** | **19×** |
+| GFA → OG | `odgi build` | **1.6 s** / 0.9 GiB | 7.2 s / 1.6 GiB | **4.4×** | **4.6×** |
+| OG → GFA | `odgi view` | **1.2 s** / 1.1 GiB | 6.6 s / 0.9 GiB | **5.7×** | **4.3×** |
+| GFA → GBZ | `vg gbwt` | **30.9 s** / 1.3 GiB | 36.2 s / 1.8 GiB | **1.17×** | **1.45×** |
+| GBZ → GFA | `vg convert` | 1.1 s / 0.7 GiB | **0.95 s** / 0.6 GiB | 0.88× | 1.02× |
 
-Wall-clock time (mean of 3 runs) / peak RSS against vg v1.73.0 and odgi
-v0.9.4, all threads, Intel Core i5-14500 (20 threads), Linux.
+Mean wall-clock time / median peak RSS over 10 runs (3 for GFA → VG) against
+vg v1.73.0 and odgi v0.9.4, all threads, Intel Core i5-14500 (20 threads), Linux.
 
 - `chr22`: HPRC v1.1 Minigraph-Cactus chr22, 659 MB GFA, 1.28 M nodes, 512 paths
 - `ecoli50`: 50 *E. coli* genomes, 390 MB GFA, 1.55 M nodes
 
-Full results: [`benchmarks/nymfe_results.md`](benchmarks/nymfe_results.md);
+Full results: [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md);
 how to reproduce them: [`benchmarks/README.md`](benchmarks/README.md).
 
 ## Installation

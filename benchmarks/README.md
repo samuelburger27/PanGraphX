@@ -12,6 +12,9 @@
 The Criterion benches measure in-process CPU cost with disk I/O excluded. The
 shell scripts measure whole CLI runs the way a user experiences them.
 
+Measured conversion results are in [`RESULTS.md`](RESULTS.md), with their raw data
+in [`raw/`](raw/).
+
 ## Datasets
 
 | Location | Contents |
